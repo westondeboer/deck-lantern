@@ -34,7 +34,7 @@ class Model: ObservableObject {
     var height:CGFloat {
         if mode==3 {
             if compact || fighting {return 54}
-            if !heroes.isEmpty {return CGFloat(292+63*heroes.count)}
+            if !heroes.isEmpty {return CGFloat(174+63*heroes.count)}
             if bg.isEmpty || bg.str("status")=="Complete" {return 104}
             let count=(bg["scout"] as? Object)?.rows("units").count ?? 0
             let board=(bg["mine"] as? [Object] ?? []).isEmpty ? 0 : 78
@@ -407,22 +407,9 @@ struct Overlay: View {
         } ?? [:]
         let matched=affinity(pick)
         let tie=options.filter{score($0)==score(pick)}.count>1
-        heading("Tap lobby tribes","\(model.tribes.count) selected")
-        LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:4),count:3),spacing:4) {
-            ForEach(["Aberration","Beast","Demon","Dragon","Elemental","Mech","Murloc","Naga","Pirate","Quilboar","Undead","Clear"],id:\.self) { t in
-                let active=model.tribes.contains(t)
-                Button {
-                    if t=="Clear" {model.tribes.removeAll()}
-                    else if active {model.tribes.remove(t)}
-                    else {model.tribes.insert(t)}
-                } label:{
-                    Text(t).font(.system(size:11,weight:.semibold))
-                        .frame(maxWidth:.infinity).frame(height:24)
-                        .foregroundColor(active ? .black : t=="Clear" ? muted : .white)
-                        .background(active ? mint : Color.white.opacity(0.08)).cornerRadius(6).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-            }
-        }
+        Text(model.tribes.isEmpty ? "History + armor" : model.tribes.sorted().joined(separator:" · "))
+            .font(.system(size:11,weight:.semibold)).foregroundColor(muted)
+            .lineLimit(1).minimumScaleFactor(0.72)
         Divider()
         ForEach(options.indices,id:\.self) { i in
             let h=options[i]
@@ -583,6 +570,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refresh()
         Timer.scheduledTimer(withTimeInterval:1,repeats:true){[weak self] _ in self?.refresh()}
         launch()
+        requestLobbyAccess()
     }
     @MainActor func preview(_ json:String,_ folder:String) {
         do {
@@ -644,7 +632,47 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         prefs.set([Double(top.x),Double(top.y)],forKey:"anchor")
         refresh()
     }
+    var readingLobby = false
+    var lastRead = Date.distantPast
+    var draftStart = Date.distantPast
+    var previousRead: Set<String>?
+    var autoTribes = !prefs.bool(forKey:"disableLobbyReader")
+
+    @MainActor func draftPID() -> pid_t? {
+        guard autoTribes, !hidden, !stopped, model.mode == 3, !model.compact,
+              !model.heroes.isEmpty, model.tribes.isEmpty,
+              Date().timeIntervalSince(draftStart) < 90,
+              let game = NSWorkspace.shared.frontmostApplication,
+              game.bundleIdentifier == "unity.Blizzard Entertainment.Hearthstone" else { return nil }
+        return game.processIdentifier
+    }
+
+    @MainActor func requestLobbyAccess() {
+        guard #available(macOS 14.0, *), autoTribes, !prefs.bool(forKey:"askedForLobbyAccess"),
+              !CGPreflightScreenCaptureAccess() else { return }
+        prefs.set(true,forKey:"askedForLobbyAccess")
+        CGRequestScreenCaptureAccess()
+    }
+
+    @MainActor func readLobby() {
+        guard #available(macOS 14.0, *), !readingLobby,
+              let pid = draftPID(), Date().timeIntervalSince(lastRead) > 1.4 else { return }
+        lastRead = Date()
+        guard CGPreflightScreenCaptureAccess() else { return }
+        readingLobby = true
+        let start = draftStart
+        Task { @MainActor in
+            defer { readingLobby = false }
+            let eligible = { self.draftStart == start && self.draftPID() == pid }
+            let result = try? await LobbyReader.read(pid:pid,eligible:eligible)
+            guard eligible() else { return }
+            if let tribes = result, previousRead == tribes { model.tribes = tribes }
+            previousRead = result
+        }
+    }
+
     func refresh(){
+        Task { @MainActor in self.readLobby() }
         guard !dragging else { return }
         let screens=NSScreen.screens
         guard !screens.isEmpty else{return}
@@ -682,6 +710,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Show outside Hearthstone",11,pinned)
         add("Click through to game",15,panel.ignoresMouseEvents)
         add("Opening hand tips",16,model.showOpening)
+        if #available(macOS 14.0, *) { add("Read lobby tribes automatically",18,autoTribes) }
         add("Compact panel",12,model.compact)
         menu.addItem(.separator())
         for i in modes.indices { add(modes[i],i,model.mode==i) }
@@ -713,6 +742,15 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case 12: model.compact.toggle()
         case 13: model.opponent.toggle();model.compact=false
         case 14: model.page=(model.page+1)%max(1,(model.game.rows("deck").count+14)/15)
+        case 18:
+            autoTribes.toggle()
+            prefs.set(!autoTribes,forKey:"disableLobbyReader")
+            previousRead=nil
+            model.tribes.removeAll()
+            if autoTribes {
+                prefs.removeObject(forKey:"askedForLobbyAccess")
+                requestLobbyAccess()
+            }
         case 16:
             model.showOpening.toggle()
             prefs.set(!model.showOpening,forKey:"disableOpening")
@@ -753,6 +791,8 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                         if self.model.game.str("key") != (obj["match"] as? Object)?.str("key") {self.model.page=0;self.model.review=0}
                         if let next=obj["match"] as? Object, !next.isEmpty, next.str("key") != self.model.game.str("key") || (next.str("mode")=="Battlegrounds") != self.model.inBG {
                             self.model.tribes.removeAll()
+                            self.previousRead=nil
+                            self.draftStart=Date()
                             self.model.mode=next.str("mode")=="Battlegrounds" ? 3 : 2
                         }
                         self.model.data=obj

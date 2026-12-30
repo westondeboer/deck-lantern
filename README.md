@@ -2,7 +2,7 @@
 
 A floating macOS companion for Hearthstone. Designed primarily for solo Battlegrounds, with a deck tracker and quest counters for constructed play.
 
-Deck Lantern reads local game logs and suggests one action at a time. You make every play. It does not control the game, read process memory, capture the screen, or send match data to a service.
+Deck Lantern reads local game logs and suggests one action at a time. You make every play. It does not control the game, read process memory or send match data to a service.
 
 ## Build on macOS
 
@@ -45,7 +45,9 @@ Drag the header to move the panel. By default it appears while Hearthstone is fr
 
 ### Battlegrounds
 
-At hero selection, the panel reads the choices from the local log. Tap the tribe buttons to match the lobby. The available tribes are not reliably exposed in the draft logs. Clear resets the selection. Rerolls keep it and a new game clears it. If the buttons are unresponsive, disable click-through in the lantern menu.
+At hero selection, the panel automatically recommends a hero from the logged options using personal history and armor. Rerolls update the pick. No input is required in the overlay.
+
+On macOS 14 or later, **Read lobby tribes automatically** in the menu enables local English text recognition. macOS may ask for Screen Recording permission. Declining keeps history and armor recommendations working. With access enabled, the reader samples only the frontmost Hearthstone game window during logged hero selection while the BG panel is open. Images stay in memory and are discarded after processing. It stops after two matching reads of five distinct tribes, when choices disappear, or after 90 seconds from match detection. The panel lists recognized tribes and keeps them across rerolls until the next match. Icons, hidden lists, unusual layouts or recognition errors can prevent a match or give an incorrect result.
 
 The picker uses tribe mentions, common mechanics in the downloaded minion pool and selected hero synergies. It also uses your saved average placement, grouping skins with the base hero. Only completed Battlegrounds matches with a logged place from 1 to 8 count. The last observed leaderboard place can be inaccurate after a disconnect. Top-four counts are shown as successes out of games. Six neutral results at 4.5 are added only to the ranking calculation to reduce small-sample noise. Armor breaks ties. No external hero win rates are used. Hover to read a hero power and select the hero yourself in Hearthstone.
 
