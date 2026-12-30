@@ -20,7 +20,7 @@ PY
 if [[ -d art ]]; then ditto art "$app/Resources/art"; fi
 cp heroes.py heroes.json shop.py minions.json positioning.py tracker.py opening.py coach.py battlegrounds.py combat.py catalog.json "$app/Resources/"
 cp Info.plist "$app/"
-swiftc -swift-version 5 -module-cache-path "${TMPDIR}/DeckLanternModules" main.swift Tribes.swift Emblems.swift -o "$app/MacOS/DeckLantern"
+swiftc -swift-version 5 -module-cache-path "${TMPDIR}/DeckLanternModules" main.swift Tribes.swift Emblems.swift Traits.swift -o "$app/MacOS/DeckLantern"
 icons=$(mktemp -d)/DeckLantern.iconset
 mkdir "$icons"
 "$app/MacOS/DeckLantern" --icons "$icons"

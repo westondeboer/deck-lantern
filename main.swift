@@ -74,13 +74,15 @@ struct Portrait:View {
     var size:CGFloat=38
     var selected=false
     @State private var showing=false
+    var flags:[String] {unit["flags"] as? [String] ?? []}
+    var traitText:String {flags.map { $0 == "Shield" ? "Divine Shield" : $0 }.joined(separator:" · ")}
     var buffs:[String] {unit["buffs"] as? [String] ?? []}
     var tooltip:String {
         if !unit.str("power").isEmpty {return [unit.str("base"),unit.str("power"),unit.str("text")].joined(separator:"\n")}
         let prefix=unit["golden"] as? Bool == true ? "Golden " : ""
         let stats=unit.str("kind").isEmpty ? String(unit.num("atk"))+"/"+String(unit.num("hp")) : String(unit.num("price"))+" gold"
         let title=prefix+unit.str("name")+"  ·  "+stats
-        let traits=(unit["flags"] as? [String] ?? []).joined(separator:" · ")
+        let traits=traitText
         return ([title,unit.str("text"),traits]+buffs.prefix(6)+(buffs.count>6 ? ["Click for more"] : [])).filter{!$0.isEmpty}.joined(separator:"\n")
     }
     static let cache=NSCache<NSString,NSImage>()
@@ -103,15 +105,17 @@ struct Portrait:View {
         Button { showing.toggle() } label:{
             image.frame(width:size,height:size).clipShape(Circle())
                 .overlay(Circle().stroke(selected ? mint : unit["golden"] as? Bool == true ? gold : muted.opacity(0.45),lineWidth:selected ? 3 : 1))
-        }.buttonStyle(.plain).help(tooltip).popover(isPresented:$showing) {
+                .overlay(TraitBadges(flags:flags,size:size))
+        }.buttonStyle(.plain).accessibilityLabel(tooltip).help(tooltip).popover(isPresented:$showing) {
             VStack(spacing:9){
                 image.frame(width:164,height:164).clipShape(RoundedRectangle(cornerRadius:12))
+                    .overlay(TraitBadges(flags:flags,size:164))
                 Text(unit.str("name")).bold()
                 if !unit.str("power").isEmpty {Text(unit.str("power")).foregroundColor(gold)}
                 else if unit.str("kind").isEmpty {Text("Attack \(unit.num("atk"))   ·   Health \(unit.num("hp"))").foregroundColor(gold)}
                 else {Text("\(unit.num("price")) gold").foregroundColor(gold)}
                 Text(unit.str("text")).fixedSize(horizontal:false,vertical:true)
-                Text((unit["flags"] as? [String] ?? []).joined(separator:" · ")).foregroundColor(mint)
+                Text(traitText).foregroundColor(mint)
                 if !buffs.isEmpty {
                     Divider()
                     ScrollView {

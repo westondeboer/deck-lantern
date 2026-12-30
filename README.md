@@ -51,6 +51,8 @@ On macOS 14 or later, **Read lobby tribes automatically** in the menu enables lo
 
 The picker uses tribe mentions, common mechanics in the downloaded minion pool and selected hero synergies. It also uses your saved average placement, grouping skins with the base hero. Only completed Battlegrounds matches with a logged place from 1 to 8 count. The last observed leaderboard place can be inaccurate after a disconnect. Top-four counts are shown as successes out of games. Six neutral results at 4.5 are added only to the ranking calculation to reduce small-sample noise. Armor breaks ties. No external hero win rates are used. Hover to read a hero power and select the hero yourself in Hearthstone.
 
+Minion portraits show logged abilities in fixed corners. A silver shield marks Taunt at top left, a gold sparkle marks Divine Shield at top right, a cyan arrow marks Reborn at bottom left and a skull marks Deathrattle at bottom right. Opponent badges reflect the last observed fight.
+
 The top row shows the opponent’s last known board in this lobby, left to right. The bottom row shows a suggested order. Numbers under your portraits identify **current** slots. Mint rings highlight proposed changes. The scorer checks up to 5,040 arrangements using live stats, keywords, common triggers and earlier encounters. Opponents can change their board. Some effects are only available as base card text.
 
 | Suggestion | How to read it |
