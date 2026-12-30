@@ -20,6 +20,8 @@ class Model: ObservableObject {
     @Published var mode=0
     @Published var compact=false
     @Published var opponent=false
+    @Published var tribes=Set<String>()
+    var heroes:[Object] {bg["choices"] as? [Object] ?? []}
     @Published var review=0
     @Published var page=0
     @Published var showOpening = !prefs.bool(forKey:"disableOpening")
@@ -32,6 +34,7 @@ class Model: ObservableObject {
     var height:CGFloat {
         if mode==3 {
             if compact || fighting {return 54}
+            if !heroes.isEmpty {return CGFloat(292+63*heroes.count)}
             if bg.isEmpty || bg.str("status")=="Complete" {return 104}
             let count=(bg["scout"] as? Object)?.rows("units").count ?? 0
             let board=(bg["mine"] as? [Object] ?? []).isEmpty ? 0 : 78
@@ -73,6 +76,7 @@ struct Portrait:View {
     @State private var showing=false
     var buffs:[String] {unit["buffs"] as? [String] ?? []}
     var tooltip:String {
+        if !unit.str("power").isEmpty {return [unit.str("base"),unit.str("power"),unit.str("text")].joined(separator:"\n")}
         let prefix=unit["golden"] as? Bool == true ? "Golden " : ""
         let stats=unit.str("kind").isEmpty ? String(unit.num("atk"))+"/"+String(unit.num("hp")) : String(unit.num("price"))+" gold"
         let title=prefix+unit.str("name")+"  ·  "+stats
@@ -83,7 +87,9 @@ struct Portrait:View {
     var art:NSImage? {
         let key=unit.str("art")
         if let image=Self.cache.object(forKey:key as NSString){return image}
-        guard !key.isEmpty, let url=Bundle.main.url(forResource:key,withExtension:"jpg",subdirectory:"art"),let image=NSImage(contentsOf:url) else{return nil}
+        let source=Bundle.main.url(forResource:key,withExtension:"jpg",subdirectory:"art") ??
+            Bundle.main.url(forResource:unit.str("fallback"),withExtension:"jpg",subdirectory:"art")
+        guard !key.isEmpty, let url=source,let image=NSImage(contentsOf:url) else{return nil}
         Self.cache.setObject(image,forKey:key as NSString)
         return image
     }
@@ -101,7 +107,8 @@ struct Portrait:View {
             VStack(spacing:9){
                 image.frame(width:164,height:164).clipShape(RoundedRectangle(cornerRadius:12))
                 Text(unit.str("name")).bold()
-                if unit.str("kind").isEmpty {Text("Attack \(unit.num("atk"))   ·   Health \(unit.num("hp"))").foregroundColor(gold)}
+                if !unit.str("power").isEmpty {Text(unit.str("power")).foregroundColor(gold)}
+                else if unit.str("kind").isEmpty {Text("Attack \(unit.num("atk"))   ·   Health \(unit.num("hp"))").foregroundColor(gold)}
                 else {Text("\(unit.num("price")) gold").foregroundColor(gold)}
                 Text(unit.str("text")).fixedSize(horizontal:false,vertical:true)
                 Text((unit["flags"] as? [String] ?? []).joined(separator:" · ")).foregroundColor(mint)
@@ -143,7 +150,7 @@ struct Overlay: View {
                 HStack(spacing:6) {
                 Image(systemName:"square.stack.3d.up.fill").foregroundColor(gold)
                 if model.mode==3 {
-                    Text(model.bg.isEmpty ? "BG" : "R\(game.num("turn")) · "+game.str("status"))
+                    Text(model.bg.isEmpty ? "BG" : game.str("status")=="Choose hero" ? "Choose hero" : "R\(game.num("turn")) · "+game.str("status"))
                         .font(.system(size:13,weight:.bold))
                     Spacer()
                     if game.str("status")=="Combat" {
@@ -377,12 +384,76 @@ struct Overlay: View {
             Divider()
         }
     }
+    func affinity(_ h:Object)->[String] {
+        let fit=h["fit"] as? [String:Int] ?? [:]
+        return model.tribes.filter{fit[$0] != nil}.sorted()
+    }
+    func score(_ h:Object)->Int {
+        let fit=h["fit"] as? [String:Int] ?? [:]
+        let bonus=affinity(h).reduce(0){$0+(fit[$1] ?? 0)}
+        return h.num("personal")+min(36,bonus)
+    }
+    func heroStats(_ h:Object)->String {
+        let n=h.num("games")
+        if n==0 {return "No past games"}
+        let avg=(h["average"] as? NSNumber)?.doubleValue ?? 0
+        return String(format:"%.1f avg · %d/%d top 4",avg,h.num("top"),n)
+    }
+    @ViewBuilder var heroPicker:some View {
+        let options=model.heroes
+        let pick=options.max { a,b in
+            if score(a)==score(b) {return a.num("armor")<b.num("armor")}
+            return score(a)<score(b)
+        } ?? [:]
+        let matched=affinity(pick)
+        let tie=options.filter{score($0)==score(pick)}.count>1
+        heading("Tap lobby tribes","\(model.tribes.count) selected")
+        LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:4),count:3),spacing:4) {
+            ForEach(["Aberration","Beast","Demon","Dragon","Elemental","Mech","Murloc","Naga","Pirate","Quilboar","Undead","Clear"],id:\.self) { t in
+                let active=model.tribes.contains(t)
+                Button {
+                    if t=="Clear" {model.tribes.removeAll()}
+                    else if active {model.tribes.remove(t)}
+                    else {model.tribes.insert(t)}
+                } label:{
+                    Text(t).font(.system(size:11,weight:.semibold))
+                        .frame(maxWidth:.infinity).frame(height:24)
+                        .foregroundColor(active ? .black : t=="Clear" ? muted : .white)
+                        .background(active ? mint : Color.white.opacity(0.08)).cornerRadius(6).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }
+        Divider()
+        ForEach(options.indices,id:\.self) { i in
+            let h=options[i]
+            let best=h.num("pos")==pick.num("pos")
+            HStack(spacing:10) {
+                Portrait(unit:h,size:47,selected:best)
+                VStack(alignment:.leading,spacing:3){
+                    Text(h.str("name")).font(.system(size:13,weight:.bold)).lineLimit(1).minimumScaleFactor(0.78)
+                    Text(heroStats(h)).font(.system(size:11)).foregroundColor(muted)
+                }
+                Spacer(minLength:0)
+                if best {Text("PICK").font(.system(size:10,weight:.heavy)).foregroundColor(mint)}
+            }.frame(height:53).help(h.str("power")+"\n"+h.str("text"))
+        }
+        Divider()
+        if !matched.isEmpty {
+            note("Fits "+matched.joined(separator:", ")+". "+pick.str("power"))
+        } else if tie {
+            note("Similar scores. Armor breaks ties.")
+        } else {
+            note("Based on your finishes. Small samples count less.")
+        }
+    }
     @ViewBuilder var battlegrounds:some View {
         let bg=model.bg
         let scout=bg["scout"] as? Object ?? [:]
         let units=scout["portraits"] as? [Object] ?? []
         let mine=bg["order"] as? [Object] ?? []
-        if bg.isEmpty || bg.str("status")=="Complete" {
+        if !model.heroes.isEmpty {heroPicker}
+        else if bg.str("status")=="Choose hero" {note("Waiting for hero choices…")}
+        else if bg.isEmpty || bg.str("status")=="Complete" {
             note("Waiting for the next lobby.")
         } else {
             shopAdvice(bg["shop"] as? Object ?? [:])
@@ -517,6 +588,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             model.data=try JSONSerialization.jsonObject(with:Data(contentsOf:URL(fileURLWithPath:json))) as! Object
             model.compact=false
+            model.tribes=Set(model.data["previewTribes"] as? [String] ?? [])
             let icon=lanternIcon()
             let canvas=NSImage(size:NSSize(width:108,height:108))
             canvas.lockFocus()
@@ -680,6 +752,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     DispatchQueue.main.async {
                         if self.model.game.str("key") != (obj["match"] as? Object)?.str("key") {self.model.page=0;self.model.review=0}
                         if let next=obj["match"] as? Object, !next.isEmpty, next.str("key") != self.model.game.str("key") || (next.str("mode")=="Battlegrounds") != self.model.inBG {
+                            self.model.tribes.removeAll()
                             self.model.mode=next.str("mode")=="Battlegrounds" ? 3 : 2
                         }
                         self.model.data=obj

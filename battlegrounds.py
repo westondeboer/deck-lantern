@@ -1,6 +1,6 @@
 """Battlegrounds recruit actions and visible combat attacks, separated from Ranked."""
 import re
-import shop
+import shop,heroes
 from positioning import lineup,suggested_order
 from combat import Board,estimate
 from collections import Counter
@@ -20,6 +20,8 @@ class Tavern:
         self.tier=1
         self.hero=''
         self.heroID=''
+        self.baseHero=''
+        self.choosing=False
         self.place=0
         self.round=0
         self.phase='Choose hero'
@@ -50,6 +52,11 @@ class Tavern:
             if ' tag=STATE value=COMPLETE' in s and 'Entity=GameEntity ' in s:
                 g.finished=True
                 return
+            if ' tag=MULLIGAN_STATE ' in s:
+                who,val=s[18:].split(' tag=MULLIGAN_STATE value=',1)
+                if g.me and (g.names.get(who)==g.me or g.players.get(who)==g.me):
+                    self.choosing=val=='INPUT'
+                return
             if ' tag=NEXT_OPPONENT_PLAYER_ID ' in s:
                 who,val=s[18:].split(' tag=NEXT_OPPONENT_PLAYER_ID value=',1)
                 if g.me and (g.names.get(who)==g.me or g.players.get(who)==g.me or (' player='+g.me+']') in who):
@@ -72,6 +79,7 @@ class Tavern:
             if self.heroID and (' id='+self.heroID+' ') in raw and key=='PLAYER_LEADERBOARD_PLACE':
                 self.hero=raw.split('entityName=')[-1].split(' id=')[0].strip()
                 self.place=int(val)
+                self.baseHero=heroes.aliases.get(self.hero,self.hero)
             if not g.me or (g.names.get(raw) or g.players.get(raw))!=g.me:return
             if key=='HERO_ENTITY': self.heroID=val
             if key=='PLAYER_TECH_LEVEL':self.tier=int(val)
@@ -99,7 +107,7 @@ class Tavern:
             elif 'TechUp' in k: kind='Tier'
             elif zone=='HAND': kind='Play'
             self.actions.append([self.round,kind,name.strip()])
-    def snapshot(self,g):
+    def snapshot(self,g,history=()):
         recent=[a for a in self.actions if a[0]==self.round]
         counts=Counter(a[1] for a in self.actions)
         rolls=sum(a[1]=='Roll' for a in recent)
@@ -130,6 +138,7 @@ class Tavern:
             previous=self.fights[-1]['outcome'] if self.fights and self.fights[-1]['round']==current-1 else ''
             advice=shop.recommend(self.board,g.me,self.card,mine,gold,current,self.tier,previous)
         order=suggested_order(mine,scout.get('portraits',[]))
-        return dict(shop=advice,mine=mine,order=order,scout=scout,win=odds[0] if odds else None,fights=self.fights,key=g.key,mode='Battlegrounds',title=self.hero or 'Battlegrounds',status='Combat' if playing else 'Complete' if g.finished or g.result else self.phase,
+        choices=heroes.draft(self.board,g.me,history) if self.choosing and not g.turn and not g.finished else []
+        return dict(choices=choices,baseHero=self.baseHero,shop=advice,mine=mine,order=order,scout=scout,win=odds[0] if odds else None,fights=self.fights,key=g.key,mode='Battlegrounds',title=self.hero or 'Battlegrounds',status='Combat' if playing else 'Complete' if g.finished or g.result else self.phase,
                     turn=current,tier=self.tier,place=self.place,counts=dict(counts),actions=self.actions,attacks=self.attacks,
                     result=g.result,clock=g.stamp[:5],gold=gold,note=note)

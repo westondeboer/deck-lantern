@@ -181,8 +181,8 @@ class Game:
             cls=card(self.cards[e])[3]
             if cls: self.heroes.setdefault(val,cls)
 
-    def snapshot(self):
-        if self.bg: return self.bg.snapshot(self)
+    def snapshot(self,history=()):
+        if self.bg: return self.bg.snapshot(self,history)
         mine=self.me
         hero=self.heroes.get(mine,'')
         other=next((v for k,v in self.heroes.items() if k!=mine and mine),'')
@@ -271,7 +271,7 @@ def monitor():
         tavern=[g for g in recent if g.get('mode')=='Battlegrounds']
         recent=[g for g in recent if g.get('mode')!='Battlegrounds']
         session=[g for g in recent if file and g['key'].startswith(file.parent.name)]
-        payload=json.dumps(dict(message=message,match=game.snapshot() if game and not message else {},
+        payload=json.dumps(dict(message=message,match=game.snapshot(tavern) if game and not message else {},
             wins=sum(g['result']=='Won' for g in session),losses=sum(g['result']=='Lost' for g in session),
             bgHistory=tavern[:5],history=recent[:10]),separators=(',',':'))
         if payload!=previous:

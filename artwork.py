@@ -17,6 +17,8 @@ if __name__=='__main__':
     pool=[c['id'] for c in cards if c.get('type')=='MINION' and not c.get('battlegroundsNormalDbfId') and (c.get('isBattlegroundsPoolMinion') or c.get('battlegroundsTimewarpCard') or '_Giant_' in c['id'])]
     pool.extend(c['id'] for c in cards if c.get('isBattlegroundsPoolSpell') or
                 (c.get('set')=='BATTLEGROUNDS' and c.get('type')=='HERO_POWER' and 'Passive' not in c.get('text','')))
+    pool.extend(c['id'] for c in cards if c.get('type')=='HERO' and
+                (c.get('battlegroundsHero') or c.get('battlegroundsSkinParentId')))
     with concurrent.futures.ThreadPoolExecutor(2) as workers:
         missing=[k for k,ok in zip(pool,workers.map(fetch,pool)) if not ok]
         print(len(pool),len(missing),'missing',missing[:6])

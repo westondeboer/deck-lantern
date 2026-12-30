@@ -45,6 +45,10 @@ Drag the header to move the panel. By default it appears while Hearthstone is fr
 
 ### Battlegrounds
 
+At hero selection, the panel reads the choices from the local log. Tap the tribe buttons to match the lobby. The available tribes are not reliably exposed in the draft logs. Clear resets the selection. Rerolls keep it and a new game clears it. If the buttons are unresponsive, disable click-through in the lantern menu.
+
+The picker uses tribe mentions, common mechanics in the downloaded minion pool and selected hero synergies. It also uses your saved average placement, grouping skins with the base hero. Only completed Battlegrounds matches with a logged place from 1 to 8 count. The last observed leaderboard place can be inaccurate after a disconnect. Top-four counts are shown as successes out of games. Six neutral results at 4.5 are added only to the ranking calculation to reduce small-sample noise. Armor breaks ties. No external hero win rates are used. Hover to read a hero power and select the hero yourself in Hearthstone.
+
 The top row shows the opponent’s last known board in this lobby, left to right. The bottom row shows a suggested order. Numbers under your portraits identify **current** slots. Mint rings highlight proposed changes. The scorer checks up to 5,040 arrangements using live stats, keywords, common triggers and earlier encounters. Opponents can change their board. Some effects are only available as base card text.
 
 | Suggestion | How to read it |
