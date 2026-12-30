@@ -2,10 +2,11 @@
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>DeckLantern</string>
 <key>CFBundleIdentifier</key><string>local.decklantern.overlay</string>
+<key>CFBundleIconFile</key><string>DeckLantern.icns</string>
 <key>CFBundleName</key><string>Deck Lantern</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>17</string>
-<key>CFBundleShortVersionString</key><string>0.17</string>
+<key>CFBundleVersion</key><string>18</string>
+<key>CFBundleShortVersionString</key><string>0.18</string>
 <key>LSUIElement</key><true/>
 <key>LSMultipleInstancesProhibited</key><true/>
 </dict></plist>

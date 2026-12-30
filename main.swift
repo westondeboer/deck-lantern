@@ -148,7 +148,7 @@ struct Overlay: View {
         VStack(spacing:9) {
             HStack(spacing:5) {
                 HStack(spacing:6) {
-                Image(systemName:"square.stack.3d.up.fill").foregroundColor(gold)
+                Image(nsImage:(model.mode == 3 ? Emblem.battle : .hearth).image(size:21))
                 if model.mode==3 {
                     Text(model.bg.isEmpty ? "BG" : game.str("status")=="Choose hero" ? "Choose hero" : "R\(game.num("turn")) · "+game.str("status"))
                         .font(.system(size:13,weight:.bold))
@@ -331,10 +331,14 @@ struct Overlay: View {
     }
     @ViewBuilder func shopAdvice(_ advice:Object)->some View {
         if let action=advice["action"] as? String {
-            let icon=["level":"arrow.up.circle.fill","roll":"arrow.clockwise.circle.fill","freeze":"snowflake"]
+            let icon=["level":"star.fill","roll":"arrow.counterclockwise","freeze":"snowflake"]
             let label=["level":"UPGRADE","roll":"REROLL","freeze":"FREEZE"]
             HStack(spacing:9) {
-                Image(systemName:icon[action] ?? "star").font(.system(size:28)).foregroundColor(mint).frame(width:38)
+                Image(systemName:icon[action] ?? "star").font(.system(size:21,weight:.heavy))
+                    .foregroundColor(gold).shadow(color:.black,radius:1,y:1).frame(width:35,height:39)
+                    .background(LinearGradient(colors:[Color.purple,Color(red:0.23,green:0.05,blue:0.36)],startPoint:.top,endPoint:.bottom))
+                    .clipShape(RoundedRectangle(cornerRadius:10))
+                    .overlay(RoundedRectangle(cornerRadius:10).stroke(gold,lineWidth:1.5))
                 VStack(alignment:.leading,spacing:3) {
                     HStack {
                         Text(label[action] ?? "").foregroundColor(mint)
@@ -488,7 +492,7 @@ struct Overlay: View {
                 else if model.mode==2 {coach}
                 else if game.isEmpty {
                     Text(model.data.str("message")).bold()
-                    note("Open the lantern icon in the menu bar to switch views. Drag the title to move the panel.")
+                    note("Open the spiral or swords icon in the menu bar to switch views. Drag the title to move the panel.")
                 } else if model.mode==1 {quests}
                 else {ranked}
             }
@@ -504,33 +508,6 @@ struct Overlay: View {
     }
 }
 
-// A template lantern with a diamond-shaped light, drawn in menu-bar points.
-func lanternIcon()->NSImage {
-    let icon=NSImage(size:NSSize(width:18,height:18),flipped:false) { _ in
-        NSColor.black.set()
-        let handle=NSBezierPath(ovalIn:NSRect(x:6.5,y:11.5,width:5,height:5.5))
-        handle.lineWidth=1.5
-        handle.stroke()
-        let body=NSBezierPath()
-        body.windingRule = .evenOdd
-        func polygon(_ vertices:[(CGFloat,CGFloat)]) {
-            for (i,p) in vertices.enumerated() {
-                let point=NSPoint(x:p.0,y:p.1)
-                if i==0 {body.move(to:point)} else {body.line(to:point)}
-            }
-            body.close()
-        }
-        polygon([(2,12),(6,14.5),(12,14.5),(16,12),(16,11),(15,11),(13.5,3),(15,2),(15,1),(3,1),(3,2),(4.5,3),(3,11),(2,11)])
-        polygon([(5,11),(13,11),(11.7,3.5),(6.3,3.5)])
-        polygon([(9,10.1),(11,7.1),(9,4.3),(7,7.1)])
-        body.fill()
-        return true
-    }
-    icon.isTemplate=true
-    icon.accessibilityDescription="Deck Lantern"
-    return icon
-}
-
 class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let model=Model()
     let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
@@ -544,7 +521,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var screenIndex=prefs.integer(forKey:"screen")
     func applicationDidFinishLaunching(_ n:Notification) {
         NSApp.setActivationPolicy(.accessory)
-        item.button?.image=lanternIcon()
+
         item.button?.toolTip="Deck Lantern • Hearthstone overlay"
         menu.delegate=self
         item.menu=menu
@@ -577,7 +554,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             model.data=try JSONSerialization.jsonObject(with:Data(contentsOf:URL(fileURLWithPath:json))) as! Object
             model.compact=false
             model.tribes=Set(model.data["previewTribes"] as? [String] ?? [])
-            let icon=lanternIcon()
+            let icon=Emblem.hearth.image(size:108,template:true)
             let canvas=NSImage(size:NSSize(width:108,height:108))
             canvas.lockFocus()
             NSColor.white.setFill()
@@ -671,7 +648,14 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    private var displayedEmblem: Emblem?
     func refresh(){
+        let emblem: Emblem = model.mode == 3 ? .battle : .hearth
+        if displayedEmblem != emblem {
+            item.button?.image = emblem.image(size:18,template:true)
+            item.button?.toolTip = "Deck Lantern • " + (model.mode == 3 ? "Battlegrounds" : "Hearthstone")
+            displayedEmblem = emblem
+        }
         Task { @MainActor in self.readLobby() }
         guard !dragging else { return }
         let screens=NSScreen.screens
@@ -702,6 +686,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         func add(_ title:String,_ id:Int,_ check:Bool=false) {
             let entry=menu.addItem(withTitle:title,action:#selector(choose(_:)),keyEquivalent:"")
+            if id == 0 || id == 3 { entry.image = (id == 3 ? Emblem.battle : .hearth).image(size:18) }
             entry.target=self;entry.tag=id;entry.state=check ? .on : .off
         }
         menu.addItem(withTitle:"Deck Lantern  •  \(model.data.str("message").isEmpty ? model.game.str("status") : model.data.str("message"))",action:nil,keyEquivalent:"")
@@ -810,6 +795,10 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ n:Notification){if process?.isRunning==true {process?.terminate()}}
 }
 let app=NSApplication.shared
+if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--icons" {
+    try Emblem.writeIconSet(CommandLine.arguments[2])
+    exit(0)
+}
 let delegate=App()
 app.delegate=delegate
 app.run()

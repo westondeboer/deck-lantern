@@ -37,11 +37,11 @@ ConsolePrinting=false
 ScreenPrinting=false
 ```
 
-The latest session under `/Applications/Hearthstone/Logs` should update when you play. Logs may grow large. Use the lantern in the macOS menu bar to restart the log reader if needed.
+The latest session under `/Applications/Hearthstone/Logs` should update when you play. Logs may grow large. Use the spiral (Hearthstone) or crossed swords (Battlegrounds) in the macOS menu bar to restart the log reader if needed.
 
 ## Using the overlay
 
-Drag the header to move the panel. By default it appears while Hearthstone is frontmost. The lantern menu controls visibility, click-through, compact mode, display, and optional window following. Turn off click-through to interact with portraits. Hover for abilities and buffs or click to enlarge. The menu can restore a hidden panel.
+Drag the header to move the panel. By default it appears while Hearthstone is frontmost. The Deck Lantern menu controls visibility, click-through, compact mode, display, and optional window following. Turn off click-through to interact with portraits. Hover for abilities and buffs or click to enlarge. The menu can restore a hidden panel.
 
 ### Battlegrounds
 
