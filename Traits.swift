@@ -67,3 +67,49 @@ struct TraitBadges: View {
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
+
+// Keep the live values separate from the printed card's base stats.
+struct BoardMinion<Art: View>: View {
+    let unit: Object
+    let selected: Bool
+    let art: Art
+    private var flags: [String] { unit["flags"] as? [String] ?? [] }
+    private var golden: Bool { unit["golden"] as? Bool == true }
+
+    private func stat(_ value:Int, health:Bool) -> some View {
+        let edge = health ? Color(red:1,green:0.56,blue:0.45) : gold
+        let fill = health ? Color(red:0.76,green:0.06,blue:0.1) : Color(red:0.98,green:0.72,blue:0.12)
+        return Text(String(value))
+            .font(.system(size:12,weight:.black,design:.rounded))
+            .foregroundColor(health ? .white : Color(red:0.18,green:0.09,blue:0.01))
+            .lineLimit(1).minimumScaleFactor(0.5)
+            .frame(width:20,height:16)
+            .background(Capsule().fill(LinearGradient(colors:[fill,fill.opacity(0.83)],startPoint:.top,endPoint:.bottom)))
+            .background(Capsule().fill(.black))
+            .overlay(Capsule().stroke(edge,lineWidth:1))
+            .overlay(Capsule().stroke(.black.opacity(0.85),lineWidth:1).padding(-1))
+    }
+
+    var body: some View {
+        let metal = golden ? [Color.yellow,gold,Color.orange,gold] : [Color.white,muted,Color.gray,muted]
+        ZStack(alignment:.top) {
+            if flags.contains("Taunt") {
+                Image(systemName:"shield.fill").resizable()
+                    .foregroundStyle(LinearGradient(colors:metal,startPoint:.top,endPoint:.bottom))
+                    .frame(width:46,height:57)
+            }
+            art.frame(width:40,height:51).clipShape(Ellipse())
+                .overlay(Ellipse().stroke(Color.black,lineWidth:1))
+                .padding(1.5)
+                .overlay(Ellipse().stroke(LinearGradient(colors:metal,startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:2))
+                .overlay(Ellipse().stroke(selected ? mint : .clear,lineWidth:1.6).padding(-1.5))
+                .shadow(color:flags.contains("Shield") ? .yellow : .clear,radius:3)
+                .padding(.top,2)
+            TraitBadges(flags:flags,size:46)
+            HStack(spacing:4) {
+                stat(unit.num("atk"),health:false)
+                stat(unit.num("hp"),health:true)
+            }.padding(.top,47)
+        }.frame(width:46,height:64).contentShape(Rectangle())
+    }
+}

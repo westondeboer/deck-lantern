@@ -31,16 +31,20 @@ class Model: ObservableObject {
     var bg:Object {inBG ? game : [:]}
     var live:Bool {mode==2 && !inBG && ["Your turn","Their turn"].contains(game.str("status"))}
     var fighting:Bool {mode==3 && bg.str("status")=="Combat"}
+    var width:CGFloat {
+        mode == 3 && !compact && !fighting && !bg.isEmpty && heroes.isEmpty &&
+            !["Complete","Choose hero"].contains(bg.str("status")) ? 390 : 292
+    }
     var height:CGFloat {
         if mode==3 {
             if compact || fighting {return 54}
             if !heroes.isEmpty {return CGFloat(174+63*heroes.count)}
             if bg.isEmpty || bg.str("status")=="Complete" {return 104}
             let count=(bg["scout"] as? Object)?.rows("units").count ?? 0
-            let board=(bg["mine"] as? [Object] ?? []).isEmpty ? 0 : 78
+            let board=(bg["mine"] as? [Object] ?? []).isEmpty ? 0 : 93
             let hint=board==0 ? 0 : 22
-            let shop=(bg["shop"] as? Object ?? [:]).isEmpty ? 0 : 67
-            return CGFloat((count == 0 ? 102 : 164)+board+hint+(board>0 ? 11 : 0)+shop)
+            let shop=(bg["shop"] as? Object ?? [:]).isEmpty ? 0 : 85
+            return CGFloat((count == 0 ? 102 : 179)+board+hint+(board>0 ? 11 : 0)+shop)
         }
         if live && !compact {return 530}
         if suggesting && !compact {return 240+CGFloat(opening.rows("picks").count)*84}
@@ -73,7 +77,6 @@ struct Portrait:View {
     let unit:Object
     var size:CGFloat=38
     var selected=false
-    @State private var showing=false
     var flags:[String] {unit["flags"] as? [String] ?? []}
     var traitText:String {flags.map { $0 == "Shield" ? "Divine Shield" : $0 }.joined(separator:" · ")}
     var buffs:[String] {unit["buffs"] as? [String] ?? []}
@@ -83,7 +86,7 @@ struct Portrait:View {
         let stats=unit.str("kind").isEmpty ? String(unit.num("atk"))+"/"+String(unit.num("hp")) : String(unit.num("price"))+" gold"
         let title=prefix+unit.str("name")+"  ·  "+stats
         let traits=traitText
-        return ([title,unit.str("text"),traits]+buffs.prefix(6)+(buffs.count>6 ? ["Click for more"] : [])).filter{!$0.isEmpty}.joined(separator:"\n")
+        return ([title,unit.str("text"),traits]+buffs.prefix(6)+(buffs.count>6 ? ["More effects"] : [])).filter{!$0.isEmpty}.joined(separator:"\n")
     }
     static let cache=NSCache<NSString,NSImage>()
     var art:NSImage? {
@@ -102,13 +105,20 @@ struct Portrait:View {
         }
     }
     var body:some View {
-        Button { showing.toggle() } label:{
-            image.frame(width:size,height:size).clipShape(Circle())
-                .overlay(Circle().stroke(selected ? mint : unit["golden"] as? Bool == true ? gold : muted.opacity(0.45),lineWidth:selected ? 3 : 1))
-                .overlay(TraitBadges(flags:flags,size:size))
-        }.buttonStyle(.plain).accessibilityLabel(tooltip).help(tooltip).popover(isPresented:$showing) {
+        Group {
+            if unit["atk"] != nil && unit["hp"] != nil && unit.str("kind").isEmpty && unit.str("power").isEmpty {
+                BoardMinion(unit:unit,selected:selected,art:image)
+            } else {
+                image.frame(width:size,height:size).clipShape(Circle())
+                    .overlay(Circle().stroke(selected ? mint : unit["golden"] as? Bool == true ? gold : muted.opacity(0.45),lineWidth:selected ? 3 : 1))
+                    .overlay(TraitBadges(flags:flags,size:size))
+            }
+        }.accessibilityLabel(tooltip).background(HoverTarget(unit:unit))
+    }
+    var detail: some View {
             VStack(spacing:9){
-                image.frame(width:164,height:164).clipShape(RoundedRectangle(cornerRadius:12))
+                image.frame(width:132,height:164).clipShape(Ellipse())
+                    .overlay(Ellipse().strokeBorder(gold,lineWidth:2))
                     .overlay(TraitBadges(flags:flags,size:164))
                 Text(unit.str("name")).bold()
                 if !unit.str("power").isEmpty {Text(unit.str("power")).foregroundColor(gold)}
@@ -118,16 +128,16 @@ struct Portrait:View {
                 Text(traitText).foregroundColor(mint)
                 if !buffs.isEmpty {
                     Divider()
-                    ScrollView {
-                        VStack(alignment:.leading,spacing:5) {
-                            ForEach(buffs,id:\.self) { buff in
-                                Text(buff).font(.system(size:12)).fixedSize(horizontal:false,vertical:true)
-                            }
-                        }.frame(maxWidth:.infinity,alignment:.leading)
-                    }.frame(height:min(154,CGFloat(buffs.count)*22+10))
+                    ForEach(Array(buffs.prefix(6).enumerated()),id:\.offset) { _, buff in
+                        Text(buff).font(.system(size:12)).fixedSize(horizontal:false,vertical:true)
+                    }
+                    if buffs.count > 6 { Text("+\(buffs.count-6) more effects").foregroundColor(muted) }
                 }
-            }.multilineTextAlignment(.center).font(.system(size:13)).padding().frame(width:226).colorScheme(.dark)
-        }
+            }.multilineTextAlignment(.center).font(.system(size:13)).foregroundColor(.white)
+                .padding().frame(width:238).background(Color(red:0.06,green:0.11,blue:0.15))
+                .clipShape(RoundedRectangle(cornerRadius:16))
+                .overlay(RoundedRectangle(cornerRadius:16).strokeBorder(gold.opacity(0.8),lineWidth:2))
+                .colorScheme(.dark)
     }
 }
 struct Overlay: View {
@@ -328,10 +338,10 @@ struct Overlay: View {
             }
         }
     }
-    func minionStats(_ m:Object)->some View {
-        Text("\(m.num("atk"))/\(m.num("hp"))")
-            .font(.system(size:11,weight:.bold)).foregroundColor(gold)
-            .lineLimit(1).minimumScaleFactor(0.55).frame(width:32)
+    func shopName(_ m:Object) -> some View {
+        Text(m.str("name")).font(.system(size:12,weight:.semibold)).foregroundColor(.white)
+            .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.leading)
+            .frame(width:106,alignment:.leading)
     }
     @ViewBuilder func shopAdvice(_ advice:Object)->some View {
         if let action=advice["action"] as? String {
@@ -352,7 +362,7 @@ struct Overlay: View {
                     Text(advice.str("reason")).font(.system(size:12,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 if let target=advice["target"] as? Object {Portrait(unit:target,size:40)}
-            }.frame(height:46)
+            }.frame(height:64)
             Divider()
         } else if let buy=advice["buy"] as? Object {
             HStack(spacing:8) {
@@ -372,8 +382,8 @@ struct Overlay: View {
                     }
                 } else {
                 VStack(alignment:.leading,spacing:3) {
-                    Text("BUY #\(buy.num("pos"))").foregroundColor(mint)
-                    Text("\(buy.num("price"))g · \(buy.num("atk"))/\(buy.num("hp"))").font(.system(size:11)).foregroundColor(muted)
+                    Text("BUY #\(buy.num("pos")) · \(buy.num("price"))g").foregroundColor(mint)
+                    shopName(buy)
                 }
                 Spacer(minLength:0)
                 if let sell=advice["sell"] as? Object {
@@ -381,14 +391,14 @@ struct Overlay: View {
                     Portrait(unit:sell,size:42)
                     VStack(alignment:.leading,spacing:3) {
                         Text("SELL #\(sell.num("pos"))").foregroundColor(gold)
-                        Text("\(sell.num("atk"))/\(sell.num("hp"))").font(.system(size:11)).foregroundColor(muted)
+                        shopName(sell)
                     }
                 } else {
                     Text(advice.str("reason")).foregroundColor(muted).font(.system(size:11,weight:.medium))
                 }
                 }
             }.font(.system(size:12,weight:.bold)).lineLimit(1).minimumScaleFactor(0.75)
-                .frame(height:46).help(buy.str("kind").isEmpty ? "Buy from the Tavern. Sell from your current board. "+advice.str("reason") : buy.str("name")+" · "+buy.str("text"))
+                .frame(height:64)
             Divider()
         }
     }
@@ -459,10 +469,7 @@ struct Overlay: View {
                 HStack(spacing:5) {
                     ForEach(units.indices,id:\.self) { i in
                         let m=units[i]
-                        VStack(spacing:4) {
-                            Portrait(unit:m,size:32)
-                            minionStats(m)
-                        }
+                        Portrait(unit:m)
                     }
                 }.frame(maxWidth:.infinity)
             }
@@ -474,8 +481,7 @@ struct Overlay: View {
                         let m=mine[i]
                         let selected=m.num("pos") != i+1
                         VStack(spacing:4) {
-                            Portrait(unit:m,size:32,selected:selected)
-                            minionStats(m)
+                            Portrait(unit:m,selected:selected)
                             Text("#\(m.num("pos"))").font(.system(size:11,weight:.bold)).foregroundColor(selected ? mint : muted)
                         }
                     }
@@ -502,13 +508,13 @@ struct Overlay: View {
             }
             if model.mode != 3 {Spacer(minLength:0)}
             if model.mode != 3 {heading(model.live ? "Local rules" : model.suggesting ? "Opening guide" : model.mode==2 ? "Local review" : game.str("mode"),"Menu bar  ↗")}
-        }.padding(15).frame(width:292,height:model.height,alignment:.top)
+        }.padding(15).frame(width:model.width,height:model.height,alignment:.top)
             .foregroundColor(.white).colorScheme(.dark)
             .background(LinearGradient(colors:[Color(red:0.075,green:0.145,blue:0.18),Color(red:0.04,green:0.066,blue:0.1)],startPoint:.topLeading,endPoint:.bottomTrailing).opacity(0.985))
             .clipShape(RoundedRectangle(cornerRadius:17))
             .overlay(RoundedRectangle(cornerRadius:17).stroke(Color.white.opacity(0.17)))
             .scaleEffect(model.scale)
-            .frame(width:292*model.scale,height:model.height*model.scale)
+            .frame(width:model.width*model.scale,height:model.height*model.scale)
     }
 }
 
@@ -558,6 +564,15 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             model.data=try JSONSerialization.jsonObject(with:Data(contentsOf:URL(fileURLWithPath:json))) as! Object
             model.compact=false
             model.tribes=Set(model.data["previewTribes"] as? [String] ?? [])
+            if let unit = (model.bg["order"] as? [Object])?.first {
+                let host = NSHostingView(rootView:Portrait(unit:unit).detail)
+                host.frame = NSRect(origin:.zero,size:host.fittingSize)
+                host.layoutSubtreeIfNeeded()
+                if let rep = host.bitmapImageRepForCachingDisplay(in:host.bounds) {
+                    host.cacheDisplay(in:host.bounds,to:rep)
+                    try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:folder+"/hover.png"))
+                }
+            }
             let icon=Emblem.hearth.image(size:108,template:true)
             let canvas=NSImage(size:NSSize(width:108,height:108))
             canvas.lockFocus()
@@ -671,9 +686,9 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let visible=screens.map{ $0.visibleFrame.intersection(game) }.filter{ !$0.isNull }.max{ $0.width*$0.height < $1.width*$1.height }
             if let v=visible,v.width>300,v.height>250 {rect=v}
         }
-        let scale=min(1,(rect.height-24)/model.height)
+        let scale=min(1,(rect.height-24)/model.height,(rect.width-24)/model.width)
         if model.scale != scale {model.scale=scale}
-        let h=model.height*scale, width=292*scale
+        let h=model.height*scale, width=model.width*scale
         var r=NSRect(x:corner%2==0 ? rect.maxX-width-12 : rect.minX+12,
                      y:corner<2 ? rect.maxY-h-12 : rect.minY+12,width:width,height:h)
         if !follow, let top=anchor {
