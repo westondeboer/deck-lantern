@@ -41,7 +41,7 @@ The latest session under `/Applications/Hearthstone/Logs` should update when you
 
 ## Using the overlay
 
-Drag the header to move the panel. By default it appears while Hearthstone is frontmost. The Deck Lantern menu controls visibility, click-through, compact mode, display, and optional window following. Hover over a portrait to see the enlarged card, its abilities and up to six effects. Moving away closes it, even with click-through enabled. The menu can restore a hidden panel.
+Drag the header to place the panel. Releasing it saves the top-left position across restarts and turns off window following. The panel moves inward if needed to fit the display. **Keep on top** is enabled by default. **Show outside Hearthstone** controls whether the panel stays visible when another app is active. The Deck Lantern menu controls visibility, click-through, compact mode, display, and optional window following. Hover over a portrait to see the enlarged card, its abilities and up to six effects. Moving away closes it, even with click-through enabled. The menu can restore a hidden panel.
 
 ### Battlegrounds
 

@@ -12,7 +12,6 @@ let mint=Color(red:0.44,green:0.91,blue:0.76)
 let gold=Color(red:1,green:0.81,blue:0.49)
 let muted=Color(red:0.69,green:0.77,blue:0.81)
 let modes=["Ranked","Quests","Coach","BG"]
-let corners=["Top right","Top left","Bottom right","Bottom left"]
 let prefs=UserDefaults.standard
 class Model: ObservableObject {
     @Published var data:Object=["message":"Reading Hearthstone logs…"]
@@ -66,6 +65,8 @@ final class HandleView: NSView {
     var drag: (NSEvent)->Void = {_ in}
     override func acceptsFirstMouse(for event:NSEvent?) -> Bool { true }
     override func mouseDown(with event:NSEvent) { drag(event) }
+    override func mouseDragged(with event:NSEvent) { drag(event) }
+    override func mouseUp(with event:NSEvent) { drag(event) }
     override func resetCursorRects() { addCursorRect(bounds,cursor:.openHand) }
 }
 struct Handle: NSViewRepresentable {
@@ -524,7 +525,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let panel=NSPanel(contentRect:NSRect(x:0,y:0,width:292,height:650),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
     var process:Process?
     var hidden=false
-    var corner=prefs.integer(forKey:"corner")
+    var keepOnTop = !prefs.bool(forKey:"normalWindowLevel")
     var pinned=prefs.bool(forKey:"pinned")
     var menu=NSMenu()
     var stopped=false
@@ -541,7 +542,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.allowsToolTipsWhenApplicationIsInactive=true
         panel.ignoresMouseEvents=prefs.bool(forKey:"clickThrough")
         panel.hidesOnDeactivate=false
-        panel.level = .floating
+        panel.level = keepOnTop ? .floating : .normal
         panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle]
         panel.isReleasedWhenClosed=false
         model.compact=prefs.bool(forKey:"compact")
@@ -598,7 +599,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var follow = prefs.bool(forKey:"followWindow") {
         didSet { prefs.set(follow,forKey:"followWindow") }
     }
-    var dragging=false
+    var grabOffset: NSPoint?
     func gameRect(_ primary:NSScreen)->CGRect? {
         guard let game=NSWorkspace.shared.runningApplications.first(where:{$0.bundleURL?.lastPathComponent=="Hearthstone.app"}),
               let windows=CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [Object] else{return nil}
@@ -615,9 +616,17 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         $0.count==2 ? NSPoint(x:$0[0],y:$0[1]) : nil
     }
     func movePanel(_ event:NSEvent) {
-        dragging=true
-        panel.performDrag(with:event)
-        dragging=false
+        // Track the grab point until mouse-up. A window-server drag can
+        // return before the panel has reached its final position.
+        if event.type == .leftMouseDown {
+            grabOffset = event.locationInWindow
+            return
+        }
+        guard let offset = grabOffset else { return }
+        let pointer = panel.convertPoint(toScreen:event.locationInWindow)
+        panel.setFrameOrigin(NSPoint(x:pointer.x-offset.x,y:pointer.y-offset.y))
+        guard event.type == .leftMouseUp else { return }
+        grabOffset = nil
         if let screen=panel.screen, let index=NSScreen.screens.firstIndex(of:screen) {
             screenIndex=index
             prefs.set(index,forKey:"screen")
@@ -676,11 +685,14 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             displayedEmblem = emblem
         }
         Task { @MainActor in self.readLobby() }
-        guard !dragging else { return }
+        guard grabOffset == nil else { return }
         let screens=NSScreen.screens
         guard !screens.isEmpty else{return}
         let window=follow ? gameRect(screens[0]) : nil
-        var rect=screens[min(screenIndex,screens.count-1)].visibleFrame
+        let savedScreen = anchor.flatMap { point in
+            screens.first { $0.frame.contains(NSPoint(x:point.x+1,y:point.y-1)) }
+        }
+        var rect=(savedScreen ?? screens[min(screenIndex,screens.count-1)]).visibleFrame
         if var game=window {
             game.size.height -= 30
             let visible=screens.map{ $0.visibleFrame.intersection(game) }.filter{ !$0.isNull }.max{ $0.width*$0.height < $1.width*$1.height }
@@ -689,8 +701,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let scale=min(1,(rect.height-24)/model.height,(rect.width-24)/model.width)
         if model.scale != scale {model.scale=scale}
         let h=model.height*scale, width=model.width*scale
-        var r=NSRect(x:corner%2==0 ? rect.maxX-width-12 : rect.minX+12,
-                     y:corner<2 ? rect.maxY-h-12 : rect.minY+12,width:width,height:h)
+        var r=NSRect(x:rect.maxX-width-12,y:rect.maxY-h-12,width:width,height:h)
         if !follow, let top=anchor {
             r.origin.x=max(rect.minX,min(top.x,rect.maxX-r.width))
             r.origin.y=max(rect.minY,min(top.y-h,rect.maxY-h))
@@ -710,6 +721,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(withTitle:"Deck Lantern  •  \(model.data.str("message").isEmpty ? model.game.str("status") : model.data.str("message"))",action:nil,keyEquivalent:"")
         add(hidden ? "Show overlay" : "Hide overlay",10)
+        add("Keep on top",19,keepOnTop)
         add("Follow Hearthstone window",17,follow)
         add("Show outside Hearthstone",11,pinned)
         add("Click through to game",15,panel.ignoresMouseEvents)
@@ -727,8 +739,6 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 add("\(g.str("clock"))   \(g.str("title")) vs \(g.str("opponent"))  ·  \(g.str("result"))",40+i,i==model.review)
             }
         }
-        menu.addItem(.separator())
-        for i in corners.indices {add(corners[i],20+i,(follow || anchor==nil) && i==corner)}
         if NSScreen.screens.count>1 {add("Move to next display",25)}
         if stopped { add("Restart log reader",30) }
         menu.addItem(.separator())
@@ -738,7 +748,6 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         select(sender.tag)
     }
     @MainActor func select(_ i:Int) {
-        if (20...25).contains(i) {anchor=nil; prefs.removeObject(forKey:"anchor")}
         switch i {
         case 0...3: model.mode=i; model.review=0; model.opponent=false; model.page=0; model.compact=false;hidden=false
         case 10: hidden.toggle()
@@ -761,15 +770,22 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case 15:
             panel.ignoresMouseEvents.toggle()
             prefs.set(panel.ignoresMouseEvents,forKey:"clickThrough")
-        case 20...23: corner=i-20
+        case 19:
+            keepOnTop.toggle()
+            panel.level = keepOnTop ? .floating : .normal
+            prefs.set(!keepOnTop,forKey:"normalWindowLevel")
         case 17: follow.toggle()
-        case 25: follow=false;screenIndex=(screenIndex+1)%max(1,NSScreen.screens.count)
+        case 25:
+            anchor=nil
+            prefs.removeObject(forKey:"anchor")
+            follow=false
+            screenIndex=(screenIndex+1)%max(1,NSScreen.screens.count)
         case 30: launch()
         case 31: NSApp.terminate(nil); return
         case 40...49: model.review=i-40;model.compact=false
         default: break
         }
-        prefs.set(model.mode,forKey:"mode");prefs.set(corner,forKey:"corner")
+        prefs.set(model.mode,forKey:"mode")
         prefs.set(screenIndex,forKey:"screen");prefs.set(pinned,forKey:"pinned");prefs.set(model.compact,forKey:"compact")
         refresh()
     }
