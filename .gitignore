@@ -1,0 +1,12 @@
+# Generated code inputs, downloads, build output, and local data
+*.json
+*.log
+*.cache
+*.tmp
+*.app/
+art/
+__pycache__/
+.DS_Store
+.env*
+*.png
+*.jpg
