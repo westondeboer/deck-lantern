@@ -228,7 +228,8 @@ def lines(game,folder,data,history):
     return game
 
 def monitor():
-    DATA.mkdir(parents=True,exist_ok=True)
+    os.umask(0o077)
+    DATA.mkdir(mode=0o700,parents=True,exist_ok=True)
     archive=DATA/'matches.json'
     try: history=json.loads(archive.read_bytes())
     except (OSError,ValueError): history={}
@@ -263,8 +264,9 @@ def monitor():
             elif game: message=''
         if oldkeys!=set(history):
             history=dict(sorted(history.items())[-100:])
-            tmp=archive.with_suffix('.tmp')
-            tmp.write_text(json.dumps(history))
+            tmp=archive.with_suffix(f'.{os.getpid()}.tmp')
+            with tmp.open('x',encoding='utf-8') as out:
+                json.dump(history,out)
             tmp.replace(archive)
             oldkeys=set(history)
         recent=list(reversed(sorted(history.values(),key=lambda g:g['key'])))

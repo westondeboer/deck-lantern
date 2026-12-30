@@ -7,6 +7,7 @@
   Compare boards, plan your next buy, and see where to put each minion.
 </p>
 <p align="center">
+  <a href="https://github.com/westondeboer/deck-lantern/releases/tag/v0.23.0"><strong>Download for Mac (preview)</strong></a> ·
   <a href="#install-on-macos">Install</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#controls">Controls</a> ·
@@ -48,6 +49,22 @@ During combat, the panel shrinks to the round and estimated win chance. The full
 
 ## Install on macOS
 
+### Download the Apple silicon preview
+
+[Download Deck Lantern 0.23 ZIP](https://github.com/westondeboer/deck-lantern/releases/download/v0.23.0/Deck-Lantern-macOS-arm64.zip) · [Release notes and SHA-256](https://github.com/westondeboer/deck-lantern/releases/tag/v0.23.0)
+
+Targets Apple silicon Macs running macOS 14 or newer. The app includes its own Python runtime. No Xcode or separate Python installation is needed.
+
+> [!WARNING]
+> This preview is ad hoc signed. It has no verified Developer ID or Apple notarization. Gatekeeper can block it. See [Apple’s safety guidance](https://support.apple.com/en-us/102445) before deciding whether to run it. Leave Gatekeeper enabled.
+
+1. Download the ZIP and verify it against the release checksum. A matching hash checks the bytes only. It cannot establish publisher identity.
+2. Extract the archive and move **Deck Lantern.app** to Applications. Launch it from there. Look for the spiral or crossed swords in the menu bar.
+3. Enable Hearthstone logging as described below. The app initially uses initials. Choose **Download portraits from HearthstoneJSON** for artwork. This requests a fixed list of public images over HTTPS and caches them locally. Individual images may be missing.
+4. Optionally enable **Read lobby tribes automatically**. A fresh install can run without Screen Recording permission.
+
+### Build from source
+
 Build from source on a Mac with Xcode Command Line Tools, SwiftUI and the system Python 3. Deck Lantern expects Hearthstone in `/Applications/Hearthstone` and uses the English card catalog.
 
 ```sh
@@ -60,6 +77,8 @@ open "Deck Lantern.app"
 ```
 
 The first build downloads the public card catalog. The optional `artwork.py` step downloads portraits. Skip it to use initials instead. The build signs the app locally. To update, quit Deck Lantern, run `git pull --ff-only` and rebuild. To refresh the catalog, remove the generated `cards.json` in the project directory and rerun the artwork and build steps.
+
+To package the preview from a clean checkout on Apple silicon, use `./package.command` with uv, Xcode Command Line Tools and Homebrew openssl@3 installed. It uses the CPython 3.14.11 standalone build from 20261215 and prints the ZIP path. The ZIP includes the reduced runtime and license notices. [Security notes](SECURITY.md) describe the trust boundaries.
 
 ### Enable game logs
 

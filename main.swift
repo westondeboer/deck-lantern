@@ -93,7 +93,7 @@ struct Portrait:View {
     var art:NSImage? {
         let key=unit.str("art")
         if let image=Self.cache.object(forKey:key as NSString){return image}
-        let source=Bundle.main.url(forResource:key,withExtension:"jpg",subdirectory:"art") ??
+        let source=Bundle.main.url(forResource:key,withExtension:"jpg",subdirectory:"art") ?? PortraitPack.cached(key) ?? PortraitPack.cached(unit.str("fallback")) ??
             Bundle.main.url(forResource:unit.str("fallback"),withExtension:"jpg",subdirectory:"art")
         guard !key.isEmpty, let url=source,let image=NSImage(contentsOf:url) else{return nil}
         Self.cache.setObject(image,forKey:key as NSString)
@@ -624,7 +624,9 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var lastRead = Date.distantPast
     var draftStart = Date.distantPast
     var previousRead: Set<String>?
-    var autoTribes = !prefs.bool(forKey:"disableLobbyReader")
+    var packProgress:String?
+    var autoTribes = prefs.object(forKey:"disableLobbyReader") != nil
+        ? !prefs.bool(forKey:"disableLobbyReader") : CGPreflightScreenCaptureAccess()
 
     @MainActor func draftPID() -> pid_t? {
         guard autoTribes, !hidden, !stopped, model.mode == 3, !model.compact,
@@ -702,6 +704,9 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(hidden ? "Show overlay" : "Hide overlay",10)
         add("Always on top",19,keepOnTop)
         add("Click through to game",15,panel.ignoresMouseEvents)
+        if Bundle.main.url(forResource:"portraits",withExtension:"txt") != nil {
+            add(packProgress ?? "Download portraits from HearthstoneJSON",21)
+        }
         add("Opening hand tips",16,model.showOpening)
         if #available(macOS 14.0, *) { add("Read lobby tribes automatically",18,autoTribes) }
         menu.addItem(.separator())
@@ -730,6 +735,17 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case 12: model.compact.toggle()
         case 13: model.opponent.toggle();model.compact=false
         case 14: model.page=(model.page+1)%max(1,(model.game.rows("deck").count+14)/15)
+        case 21:
+            guard packProgress == nil else {return}
+            packProgress="Preparing portraits…"
+            Task { @MainActor in
+                await PortraitPack.download { done,total in
+                    self.packProgress="Portraits  \(done) / \(total)"
+                    self.model.objectWillChange.send()
+                }
+                self.packProgress=nil
+                self.model.objectWillChange.send()
+            }
         case 18:
             autoTribes.toggle()
             prefs.set(!autoTribes,forKey:"disableLobbyReader")
@@ -766,8 +782,12 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func launch() {
         stopped=false
         let worker=Process(),pipe=Pipe()
+        #if STANDALONE
+        worker.executableURL=Bundle.main.resourceURL!.appendingPathComponent("runtime/bin/python3.14")
+        #else
         worker.executableURL=URL(fileURLWithPath:"/usr/bin/python3")
-        worker.arguments=["-I","-u",Bundle.main.url(forResource:"tracker",withExtension:"py")!.path]
+        #endif
+        worker.arguments=["-I","-B","-S","-u",Bundle.main.url(forResource:"tracker",withExtension:"py")!.path]
         worker.standardOutput=pipe
         process=worker
         do {try worker.run()} catch {failed();return}

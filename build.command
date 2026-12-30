@@ -17,10 +17,14 @@ Path('minions.json').write_text(json.dumps(minions))
 catalog={x['id']:[x['dbfId'],x['name'],x.get('cost',-1),x.get('cardClass',''),x.get('type',''),x.get('spellSchool','')] for x in cards}
 Path('catalog.json').write_text(json.dumps(catalog,separators=(',',':')))
 PY
-if [[ -d art ]]; then ditto art "$app/Resources/art"; fi
+flags=()
+if [[ -n "${LANTERN_RUNTIME:-}" ]]; then
+    flags+=(-D STANDALONE -target arm64-apple-macos14.0)
+    /usr/bin/python3 -c 'from artwork import portrait_ids; print(*portrait_ids(),sep="\n")' > "$app/Resources/portraits.txt"
+elif [[ -d art ]]; then ditto art "$app/Resources/art"; fi
 cp heroes.py heroes.json shop.py minions.json positioning.py tracker.py opening.py coach.py battlegrounds.py combat.py catalog.json "$app/Resources/"
 cp Info.plist "$app/"
-swiftc -swift-version 5 -module-cache-path "${TMPDIR}/DeckLanternModules" main.swift Tribes.swift Emblems.swift Traits.swift Hover.swift -o "$app/MacOS/DeckLantern"
+swiftc "${flags[@]}" -swift-version 5 -module-cache-path "${TMPDIR}/DeckLanternModules" main.swift Tribes.swift Emblems.swift Traits.swift Hover.swift PortraitPack.swift -o "$app/MacOS/DeckLantern"
 icons=$(mktemp -d)/DeckLantern.iconset
 mkdir "$icons"
 "$app/MacOS/DeckLantern" --icons "$icons"
