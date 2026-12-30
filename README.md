@@ -1,12 +1,54 @@
-# Deck Lantern
+<p align="center">
+  <img src="docs/screenshots/logo.png" width="88" alt="">
+</p>
+<h1 align="center">Deck Lantern</h1>
+<p align="center">
+  A floating Hearthstone companion for macOS, built for solo Battlegrounds.<br>
+  Compare boards, plan your next buy, and see where to put each minion.
+</p>
+<p align="center">
+  <a href="#install-on-macos">Install</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="#privacy-and-limits">Privacy</a>
+</p>
 
-A floating macOS companion for Hearthstone. Designed primarily for solo Battlegrounds, with a deck tracker and quest counters for constructed play.
+<p align="center">
+  <img src="docs/screenshots/recruit.png" width="414" alt="Recruit panel with a Tavern purchase, the opponent’s last board and a suggested seven-minion lineup">
+  &nbsp;
+  <img src="docs/screenshots/card.png" width="284" alt="Hover preview of Timewarped Cub with its stats, Reborn, Deathrattle and a buff">
+</p>
 
-Deck Lantern reads local game logs and suggests one action at a time. You make every play. It does not control the game, read process memory or send match data to a service.
+**Read the board from left to right.** In this example, the coach suggests leading with the Cub currently in slot **#2**. Mint rings mark minions to move. Hover over a portrait to see its abilities and buffs, even with click-through enabled.
 
-## Build on macOS
+Deck Lantern reads local game logs. It updates as you play, and you make every move in Hearthstone. No HSTracker or separate account is required.
 
-Use a recent macOS version with Xcode Command Line Tools, SwiftUI, and the system Python 3. The reader expects Hearthstone under `/Applications/Hearthstone` and the English card catalog. There is no prebuilt app or signing certificate in this repository.
+## Screenshots
+
+<table>
+  <tr>
+    <th width="50%">Battlegrounds hero selection</th>
+    <th width="50%">Ranked opening hand</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><img src="docs/screenshots/heroes.png" width="292" alt="Millificent Manastorm recommended for a Mech lobby"></td>
+    <td align="center" valign="top"><img src="docs/screenshots/opening.png" width="292" alt="Pirate Rogue coach recommends keeping one Toy Boat and replacing the duplicate"></td>
+  </tr>
+  <tr>
+    <td>Compare your average placement and top-four finishes. The pick updates on rerolls and when lobby tribes are detected.</td>
+    <td>See which cards to keep and why. Coach also suggests plays during your turn and reviews the match afterward.</td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/combat.png" width="292" alt="Compact combat bar showing round nine and an estimated 72 percent win chance">
+</p>
+
+During combat, the panel shrinks to the round and estimated win chance. The full board returns for recruiting. All screenshots use sample data.
+
+## Install on macOS
+
+Build from source on a Mac with Xcode Command Line Tools, SwiftUI and the system Python 3. Deck Lantern expects Hearthstone in `/Applications/Hearthstone` and uses the English card catalog.
 
 ```sh
 git clone https://github.com/westondeboer/deck-lantern.git
@@ -17,11 +59,16 @@ cd deck-lantern
 open "Deck Lantern.app"
 ```
 
-The optional artwork step downloads portraits. Without it, portraits use initials. The first build downloads the public [card catalog](https://hearthstonejson.com/docs/cards.html) if missing. To refresh, replace the generated cards.json with a fresh English catalog, rerun the artwork step, quit the app and rebuild. The app is signed locally with an ad hoc signature.
+The first build downloads the public card catalog. The optional `artwork.py` step downloads portraits. Skip it to use initials instead. The build signs the app locally. To update, quit Deck Lantern, run `git pull --ff-only` and rebuild. To refresh the catalog, remove the generated `cards.json` in the project directory and rerun the artwork and build steps.
 
 ### Enable game logs
 
-Sign in to Hearthstone and open My Collection once so the local profile cache exists. If the game is not producing Power.log and Decks.log, quit it and merge these sections into `~/Library/Preferences/Blizzard/Hearthstone/log.config`. Preserve any other settings. Restart the game.
+Sign in to Hearthstone and open **My Collection** once to create the local profile cache. If the latest session in `/Applications/Hearthstone/Logs` already has updating `Power.log` and `Decks.log` files, you're ready to play.
+
+<details>
+<summary>Missing logs? Configure Hearthstone logging</summary>
+
+Quit Hearthstone and merge the following sections into `~/Library/Preferences/Blizzard/Hearthstone/log.config`. Preserve your other settings, then restart Hearthstone.
 
 ```ini
 [Power]
@@ -37,21 +84,38 @@ ConsolePrinting=false
 ScreenPrinting=false
 ```
 
-The latest session under `/Applications/Hearthstone/Logs` should update when you play. Logs may grow large. Use the spiral (Hearthstone) or crossed swords (Battlegrounds) in the macOS menu bar to restart the log reader if needed.
+Logs can grow large. If the reader stops, use **Restart log reader** in the Deck Lantern menu.
 
-## Using the overlay
+</details>
 
-Drag the header to place the panel. Releasing it saves the top-left position across restarts and turns off window following. The panel moves inward if needed to fit the display. **Keep on top** is enabled by default. **Show outside Hearthstone** controls whether the panel stays visible when another app is active. The Deck Lantern menu controls visibility, click-through, compact mode, display, and optional window following. Hover over a portrait to see the enlarged card, its abilities and up to six effects. Moving away closes it, even with click-through enabled. The menu can restore a hidden panel.
+## Controls
+
+Open the spiral or crossed swords in the macOS menu bar to switch views or restore a hidden panel.
+
+| Action | How it works |
+| --- | --- |
+| Move | Drag the header. The panel remembers the position across restarts. |
+| Always on top | On by default. Turn it off to hide the overlay when you switch away from Hearthstone. |
+| Click through to game | Pass clicks to the game underneath. Turn it off to drag the panel or use its buttons. |
+| Collapse or expand | Use **−** or **+** in the header. Combat collapses automatically. |
+| Inspect a card | Hover to see the enlarged card and up to six effects. Move away to dismiss it. |
+
+## How the advice works
 
 ### Battlegrounds
 
-At hero selection, the panel automatically recommends a hero from the logged options using personal history and armor. Rerolls update the pick. No input is required in the overlay.
+**Hero picks** use the offered heroes, armor, your local results and any recognized lobby tribes. Armor breaks ties. You choose the hero in Hearthstone.
+
+<details>
+<summary>Personal history and tribe recognition</summary>
 
 On macOS 14 or later, **Read lobby tribes automatically** in the menu enables local English text recognition. macOS may ask for Screen Recording permission. Declining keeps history and armor recommendations working. With access enabled, the reader samples only the frontmost Hearthstone game window during logged hero selection while the BG panel is open. Images stay in memory and are discarded after processing. It stops after two matching reads of five distinct tribes, when choices disappear, or after 90 seconds from match detection. The panel lists recognized tribes and keeps them across rerolls until the next match. Icons, hidden lists, unusual layouts or recognition errors can prevent a match or give an incorrect result.
 
 The picker uses tribe mentions, common mechanics in the downloaded minion pool and selected hero synergies. It also uses your saved average placement, grouping skins with the base hero. Only completed Battlegrounds matches with a logged place from 1 to 8 count. The last observed leaderboard place can be inaccurate after a disconnect. Top-four counts are shown as successes out of games. Six neutral results at 4.5 are added only to the ranking calculation to reduce small-sample noise. Armor breaks ties. No external hero win rates are used. Hover to read a hero power and select the hero yourself in Hearthstone.
 
-Oval minions show attack in gold on the left and health in red on the right. Minion portraits show logged abilities in fixed corners. A silver shield marks Taunt at top left, a gold sparkle marks Divine Shield at top right, a cyan arrow marks Reborn at bottom left and a skull marks Deathrattle at bottom right. Opponent badges reflect the last observed fight.
+</details>
+
+**Board order.** Oval minions show attack in gold on the left and health in red on the right. Minion portraits show logged abilities in fixed corners. A silver shield marks Taunt at top left, a gold sparkle marks Divine Shield at top right, a cyan arrow marks Reborn at bottom left and a skull marks Deathrattle at bottom right. Opponent badges reflect the last observed fight.
 
 The top row shows the opponent’s last known board in this lobby, left to right. The bottom row shows a suggested order. Numbers under your portraits identify **current** slots. Mint rings highlight proposed changes. The scorer checks up to 5,040 arrangements using live stats, keywords, common triggers and earlier encounters. Opponents can change their board. Some effects are only available as base card text.
 
@@ -71,6 +135,6 @@ Ranked estimates cards remaining and next-draw odds. Quests counts selected obse
 
 ## Privacy and limits
 
-The reader uses the offline cache filename to identify the local player. Up to 100 results and play histories are stored in `~/Library/Application Support/Deck Lantern/matches.json`. Keep personal logs, caches and match archives out of bug reports. The repository excludes generated catalogs, game data, artwork and app binaries. Setup requests public assets from [HearthstoneJSON](https://hearthstonejson.com/docs/images.html).
+Deck Lantern does not control the game, read process memory or upload match data. The reader uses the offline cache filename to identify the local player. Up to 100 results and play histories are stored in `~/Library/Application Support/Deck Lantern/matches.json`. Keep personal logs, caches and match archives out of bug reports. The repository includes sample screenshots and excludes personal histories, raw logs, downloaded art files, generated catalogs and binaries. Setup requests public assets from [HearthstoneJSON](https://hearthstonejson.com/docs/images.html).
 
 This is an independent project. Hearthstone and its artwork belong to Blizzard Entertainment. Check applicable game and tournament rules before using live assistance.

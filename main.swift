@@ -526,7 +526,6 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var process:Process?
     var hidden=false
     var keepOnTop = !prefs.bool(forKey:"normalWindowLevel")
-    var pinned=prefs.bool(forKey:"pinned")
     var menu=NSMenu()
     var stopped=false
     var screenIndex=prefs.integer(forKey:"screen")
@@ -596,22 +595,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             exit(0)
         } catch {print(error);exit(1)}
     }
-    var follow = prefs.bool(forKey:"followWindow") {
-        didSet { prefs.set(follow,forKey:"followWindow") }
-    }
     var grabOffset: NSPoint?
-    func gameRect(_ primary:NSScreen)->CGRect? {
-        guard let game=NSWorkspace.shared.runningApplications.first(where:{$0.bundleURL?.lastPathComponent=="Hearthstone.app"}),
-              let windows=CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID) as? [Object] else{return nil}
-        var best:CGRect?
-        for w in windows where w.num("kCGWindowOwnerPID")==Int(game.processIdentifier) && w.num("kCGWindowLayer")==0 {
-            guard let bounds=w["kCGWindowBounds"] as? [String:CGFloat],
-                  let x=bounds["X"],let y=bounds["Y"],let width=bounds["Width"],let height=bounds["Height"],
-                  width>=400,height>=300,width*height > (best?.width ?? 0)*(best?.height ?? 0) else{continue}
-            best=CGRect(x:x,y:primary.frame.maxY-y-height,width:width,height:height)
-        }
-        return best
-    }
     var anchor: NSPoint? = (prefs.array(forKey:"anchor") as? [Double]).flatMap {
         $0.count==2 ? NSPoint(x:$0[0],y:$0[1]) : nil
     }
@@ -632,7 +616,6 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             prefs.set(index,forKey:"screen")
         }
         let top=NSPoint(x:panel.frame.minX,y:panel.frame.maxY)
-        follow=false
         anchor=top
         prefs.set([Double(top.x),Double(top.y)],forKey:"anchor")
         refresh()
@@ -688,27 +671,23 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard grabOffset == nil else { return }
         let screens=NSScreen.screens
         guard !screens.isEmpty else{return}
-        let window=follow ? gameRect(screens[0]) : nil
         let savedScreen = anchor.flatMap { point in
             screens.first { $0.frame.contains(NSPoint(x:point.x+1,y:point.y-1)) }
         }
-        var rect=(savedScreen ?? screens[min(screenIndex,screens.count-1)]).visibleFrame
-        if var game=window {
-            game.size.height -= 30
-            let visible=screens.map{ $0.visibleFrame.intersection(game) }.filter{ !$0.isNull }.max{ $0.width*$0.height < $1.width*$1.height }
-            if let v=visible,v.width>300,v.height>250 {rect=v}
-        }
+        let rect=(savedScreen ?? screens[min(screenIndex,screens.count-1)]).visibleFrame
         let scale=min(1,(rect.height-24)/model.height,(rect.width-24)/model.width)
         if model.scale != scale {model.scale=scale}
         let h=model.height*scale, width=model.width*scale
         var r=NSRect(x:rect.maxX-width-12,y:rect.maxY-h-12,width:width,height:h)
-        if !follow, let top=anchor {
+        if let top=anchor {
             r.origin.x=max(rect.minX,min(top.x,rect.maxX-r.width))
             r.origin.y=max(rect.minY,min(top.y-h,rect.maxY-h))
         }
         if panel.frame != r {panel.setFrame(r,display:true)}
         let active=NSWorkspace.shared.frontmostApplication?.bundleURL?.lastPathComponent=="Hearthstone.app"
-        let show = !hidden && (pinned || active)
+        let level: NSWindow.Level = keepOnTop || active ? .floating : .normal
+        if panel.level != level { panel.level = level }
+        let show = !hidden && (keepOnTop || active)
         if show && !panel.isVisible {panel.orderFrontRegardless()}
         if !show && panel.isVisible {panel.orderOut(nil)}
     }
@@ -721,13 +700,10 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(withTitle:"Deck Lantern  •  \(model.data.str("message").isEmpty ? model.game.str("status") : model.data.str("message"))",action:nil,keyEquivalent:"")
         add(hidden ? "Show overlay" : "Hide overlay",10)
-        add("Keep on top",19,keepOnTop)
-        add("Follow Hearthstone window",17,follow)
-        add("Show outside Hearthstone",11,pinned)
+        add("Always on top",19,keepOnTop)
         add("Click through to game",15,panel.ignoresMouseEvents)
         add("Opening hand tips",16,model.showOpening)
         if #available(macOS 14.0, *) { add("Read lobby tribes automatically",18,autoTribes) }
-        add("Compact panel",12,model.compact)
         menu.addItem(.separator())
         for i in modes.indices { add(modes[i],i,model.mode==i) }
         if model.mode==0 {
@@ -751,7 +727,6 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch i {
         case 0...3: model.mode=i; model.review=0; model.opponent=false; model.page=0; model.compact=false;hidden=false
         case 10: hidden.toggle()
-        case 11: pinned.toggle(); hidden=false
         case 12: model.compact.toggle()
         case 13: model.opponent.toggle();model.compact=false
         case 14: model.page=(model.page+1)%max(1,(model.game.rows("deck").count+14)/15)
@@ -772,13 +747,12 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             prefs.set(panel.ignoresMouseEvents,forKey:"clickThrough")
         case 19:
             keepOnTop.toggle()
+            if keepOnTop { hidden=false }
             panel.level = keepOnTop ? .floating : .normal
             prefs.set(!keepOnTop,forKey:"normalWindowLevel")
-        case 17: follow.toggle()
         case 25:
             anchor=nil
             prefs.removeObject(forKey:"anchor")
-            follow=false
             screenIndex=(screenIndex+1)%max(1,NSScreen.screens.count)
         case 30: launch()
         case 31: NSApp.terminate(nil); return
@@ -786,7 +760,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         default: break
         }
         prefs.set(model.mode,forKey:"mode")
-        prefs.set(screenIndex,forKey:"screen");prefs.set(pinned,forKey:"pinned");prefs.set(model.compact,forKey:"compact")
+        prefs.set(screenIndex,forKey:"screen");prefs.set(model.compact,forKey:"compact")
         refresh()
     }
     func launch() {

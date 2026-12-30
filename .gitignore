@@ -10,3 +10,6 @@ __pycache__/
 .env*
 *.png
 *.jpg
+
+# Only reviewed app previews belong in the public gallery.
+!docs/screenshots/*.png
