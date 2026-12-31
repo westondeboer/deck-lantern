@@ -7,7 +7,7 @@
   Compare boards, plan your next buy, and see where to put each minion.
 </p>
 <p align="center">
-  <a href="https://github.com/westondeboer/deck-lantern/releases/tag/v0.23.0"><strong>Download for Mac (preview)</strong></a> ·
+  <a href="https://github.com/westondeboer/deck-lantern/releases/tag/v0.24.0"><strong>Download for Mac (preview)</strong></a> ·
   <a href="#install-on-macos">Install</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#controls">Controls</a> ·
@@ -51,7 +51,7 @@ During combat, the panel shrinks to the round and estimated win chance. The full
 
 ### Download the Apple silicon preview
 
-[Download Deck Lantern 0.23 ZIP](https://github.com/westondeboer/deck-lantern/releases/download/v0.23.0/Deck-Lantern-macOS-arm64.zip) · [Release notes and SHA-256](https://github.com/westondeboer/deck-lantern/releases/tag/v0.23.0)
+[Download Deck Lantern 0.24 ZIP](https://github.com/westondeboer/deck-lantern/releases/download/v0.24.0/Deck-Lantern-macOS-arm64.zip) · [Release notes and SHA-256](https://github.com/westondeboer/deck-lantern/releases/tag/v0.24.0)
 
 Targets Apple silicon Macs running macOS 14 or newer. The app includes its own Python runtime. No Xcode or separate Python installation is needed.
 
@@ -119,6 +119,14 @@ Open the spiral or crossed swords in the macOS menu bar to switch views or resto
 | Collapse or expand | Use **−** or **+** in the header. Combat collapses automatically. |
 | Inspect a card | Hover to see the enlarged card and up to six effects. Move away to dismiss it. |
 
+## Hero stats and match history
+
+Choose **Hero stats…** from the menu bar. Switch between the last **30 days**, **90 days** and **Lifetime**. Periods include today in local time. Sort heroes by games, average placement or top-four rate. Each row shows the top-four count and rate, plus first-place finishes. These are actual finishes without weighting.
+
+Deck Lantern saves completed Ranked and solo Battlegrounds records in SQLite without a match-count cap. The Coach view still shows the ten most recent Ranked reviews. On startup, existing `matches.json` records are imported by match ID without replacing stored snapshots. The old file remains intact. Previously discarded games cannot be recovered from that file.
+
+To back up the complete archive, quit Deck Lantern and copy `~/Library/Application Support/Deck Lantern/` to a private location. Disk usage grows with your history.
+
 ## How the advice works
 
 ### Battlegrounds
@@ -130,7 +138,7 @@ Open the spiral or crossed swords in the macOS menu bar to switch views or resto
 
 On macOS 14 or later, **Read lobby tribes automatically** in the menu enables local English text recognition. macOS may ask for Screen Recording permission. Declining keeps history and armor recommendations working. With access enabled, the reader samples only the frontmost Hearthstone game window during logged hero selection while the BG panel is open. Images stay in memory and are discarded after processing. It stops after two matching reads of five distinct tribes, when choices disappear, or after 90 seconds from match detection. The panel lists recognized tribes and keeps them across rerolls until the next match. Icons, hidden lists, unusual layouts or recognition errors can prevent a match or give an incorrect result.
 
-The picker uses tribe mentions, common mechanics in the downloaded minion pool and selected hero synergies. It also uses your saved average placement, grouping skins with the base hero. Only completed Battlegrounds matches with a logged place from 1 to 8 count. The last observed leaderboard place can be inaccurate after a disconnect. Top-four counts are shown as successes out of games. Six neutral results at 4.5 are added only to the ranking calculation to reduce small-sample noise. Armor breaks ties. No external hero win rates are used. Hover to read a hero power and select the hero yourself in Hearthstone.
+The picker uses tribe mentions, common mechanics in the downloaded minion pool and selected hero synergies. It also uses your saved average placement, grouping skins with the base hero. Only completed Battlegrounds matches with a logged place from 1 to 8 count. The last observed leaderboard place can be inaccurate after a disconnect. The draft shows lifetime average, top-four rate and games played. For recommendations, games in the last 30 days have full weight, days 31–90 have half weight and older or undated games have quarter weight. Six neutral results at 4.5 reduce small-sample noise in the recommendation only. Armor breaks ties. No external hero win rates are used. Hover to read a hero power and select the hero yourself in Hearthstone.
 
 </details>
 
@@ -154,6 +162,6 @@ Ranked estimates cards remaining and next-draw odds. Quests counts selected obse
 
 ## Privacy and limits
 
-Deck Lantern does not control the game, read process memory or upload match data. The reader uses the offline cache filename to identify the local player. Up to 100 results and play histories are stored in `~/Library/Application Support/Deck Lantern/matches.json`. Keep personal logs, caches and match archives out of bug reports. The repository includes sample screenshots and excludes personal histories, raw logs, downloaded art files, generated catalogs and binaries. Setup requests public assets from [HearthstoneJSON](https://hearthstonejson.com/docs/images.html).
+Deck Lantern does not control the game, read process memory or upload match data. The reader uses the offline cache filename to identify the local player. Match history stays in `~/Library/Application Support/Deck Lantern/matches.sqlite3` until you remove it. Keep personal logs, caches and match archives out of bug reports. The repository includes sample screenshots and excludes personal histories, raw logs, downloaded art files, generated catalogs and binaries. Setup requests public assets from [HearthstoneJSON](https://hearthstonejson.com/docs/images.html).
 
 This is an independent project. Hearthstone and its artwork belong to Blizzard Entertainment. Check applicable game and tournament rules before using live assistance.

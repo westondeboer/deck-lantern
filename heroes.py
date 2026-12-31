@@ -54,13 +54,28 @@ path=Path(__file__).with_name('heroes.json')
 catalog=json.loads(path.read_bytes()) if path.exists() else {}
 aliases={h['name']:h['base'] for h in catalog.values()}
 
+portraits={h['base']:h['fallback'] for h in catalog.values()}
+
+
+def finish(game):
+    place=game.get('place')
+    if game.get('mode')!='Battlegrounds' or game.get('status')!='Complete' or type(place)!=int or not 1<=place<=8:
+        return None,None
+    name=game.get('baseHero') or game.get('title','')
+    if not name or name=='Battlegrounds':return None,None
+    return aliases.get(name,name),place
+
+
+def personal(games,total):
+    return round(10*(4.5*games-total)/(games+6))
+
+
 def draft(board,me,history):
     results=defaultdict(list)
-    for game in history:
-        place=game.get('place')
-        if game.get('mode')!='Battlegrounds' or game.get('status')!='Complete' or not isinstance(place,int) or not 1<=place<=8:continue
-        name=game.get('title','')
-        results[game.get('baseHero') or aliases.get(name,name)].append(place)
+    if not isinstance(history,dict):
+        for game in history:
+            hero,place=finish(game)
+            if hero:results[hero].append(place)
     rows=[]
     for e,u in board.units.items():
         if u.get('CARDTYPE')!='HERO' or u.get('ZONE')!='HAND' or u.get('CONTROLLER')!=me:continue
@@ -68,10 +83,10 @@ def draft(board,me,history):
         h=catalog.get(board.ids.get(e))
         if not h or not 1<=pos<=4:continue
         places=results[h['base']]
-        # Shrink toward the midpoint of an eight-player lobby for small samples.
-        personal=round(10*sum(4.5-p for p in places)/(len(places)+6))
-        rows.append(dict(h,pos=pos,armor=int(u.get('ARMOR',0)),games=len(places),
-                         average=round(sum(places)/len(places),1) if places else 0,
-                         top=sum(p<=4 for p in places),personal=personal))
+        stats=history.get(h['base'],{}) if isinstance(history,dict) else {}
+        rows.append(dict(h,pos=pos,armor=int(u.get('ARMOR',0)),games=stats.get('games',len(places)),
+                         average=stats.get('average',round(sum(places)/len(places),1) if places else 0),
+                         top=stats.get('top',sum(p<=4 for p in places)),
+                         personal=stats.get('personal',personal(len(places),sum(places)))))
     if len(rows)<2 or len(set(r['pos'] for r in rows))!=len(rows):return []
     return sorted(rows,key=lambda r:r['pos'])

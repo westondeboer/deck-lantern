@@ -3,6 +3,7 @@ import base64, json, os, re, sys, time
 from pathlib import Path
 from collections import Counter
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from archive import Archive
 from opening import guide
 from coach import turn_tip
 from battlegrounds import Tavern
@@ -230,10 +231,9 @@ def lines(game,folder,data,history):
 def monitor():
     os.umask(0o077)
     DATA.mkdir(mode=0o700,parents=True,exist_ok=True)
-    archive=DATA/'matches.json'
-    try: history=json.loads(archive.read_bytes())
-    except (OSError,ValueError): history={}
-    oldkeys=set(history)
+    store=Archive(DATA)
+    history={}
+    cached=None
     file=None
     offset=0
     game=None
@@ -262,20 +262,20 @@ def monitor():
             elif game and not game.finished and time.time()-stat.st_mtime>180: message='Log paused'
             elif game and game.mode not in ('Ranked','Casual','Friendly','Vs_ai','Battlegrounds'): message='Waiting for constructed play'
             elif game: message=''
-        if oldkeys!=set(history):
-            history=dict(sorted(history.items())[-100:])
-            tmp=archive.with_suffix(f'.{os.getpid()}.tmp')
-            with tmp.open('x',encoding='utf-8') as out:
-                json.dump(history,out)
-            tmp.replace(archive)
-            oldkeys=set(history)
-        recent=list(reversed(sorted(history.values(),key=lambda g:g['key'])))
-        tavern=[g for g in recent if g.get('mode')=='Battlegrounds']
-        recent=[g for g in recent if g.get('mode')!='Battlegrounds']
-        session=[g for g in recent if file and g['key'].startswith(file.parent.name)]
-        payload=json.dumps(dict(message=message,match=game.snapshot(tavern) if game and not message else {},
-            wins=sum(g['result']=='Won' for g in session),losses=sum(g['result']=='Lost' for g in session),
-            bgHistory=tavern[:5],history=recent[:10]),separators=(',',':'))
+        if history:
+            store.save(history)
+            history.clear()
+            cached=None
+        today=datetime.now().date()
+        if cached!=(file,today):
+            stats=store.stats(today)
+            recent=store.recent(False,10)
+            tavern=store.recent(True,5)
+            session=store.session(file.parent.name) if file else {}
+            cached=(file,today)
+        payload=json.dumps(dict(message=message,match=game.snapshot(stats['0']['heroes']) if game and not message else {},
+            wins=session.get('Won',0),losses=session.get('Lost',0),
+            bgHistory=tavern,history=recent,stats=stats),separators=(',',':'))
         if payload!=previous:
             print(payload,flush=True)
             previous=payload

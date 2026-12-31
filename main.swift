@@ -416,7 +416,7 @@ struct Overlay: View {
         let n=h.num("games")
         if n==0 {return "No past games"}
         let avg=(h["average"] as? NSNumber)?.doubleValue ?? 0
-        return String(format:"%.1f avg · %d/%d top 4",avg,h.num("top"),n)
+        return String(format:"%.1f avg · %.0f%% top 4 · %d played",avg,100*Double(h.num("top"))/Double(n),n)
     }
     @ViewBuilder var heroPicker:some View {
         let options=model.heroes
@@ -437,7 +437,7 @@ struct Overlay: View {
                 Portrait(unit:h,size:47,selected:best)
                 VStack(alignment:.leading,spacing:3){
                     Text(h.str("name")).font(.system(size:13,weight:.bold)).lineLimit(1).minimumScaleFactor(0.78)
-                    Text(heroStats(h)).font(.system(size:11)).foregroundColor(muted)
+                    Text(heroStats(h)).font(.system(size:11)).foregroundColor(muted).lineLimit(1).minimumScaleFactor(0.78)
                 }
                 Spacer(minLength:0)
                 if best {Text("PICK").font(.system(size:10,weight:.heavy)).foregroundColor(mint)}
@@ -527,6 +527,15 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var hidden=false
     var keepOnTop = !prefs.bool(forKey:"normalWindowLevel")
     var menu=NSMenu()
+    private lazy var historyWindow:NSWindow = {
+        let w=NSWindow(contentRect:NSRect(x:0,y:0,width:644,height:650),
+                       styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
+        w.title="Deck Lantern • Hero stats"
+        w.isReleasedWhenClosed=false
+        w.contentView=NSHostingView(rootView:HeroHistory(model:model))
+        w.center()
+        return w
+    }()
     var stopped=false
     var screenIndex=prefs.integer(forKey:"screen")
     func applicationDidFinishLaunching(_ n:Notification) {
@@ -571,6 +580,15 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if let rep = host.bitmapImageRepForCachingDisplay(in:host.bounds) {
                     host.cacheDisplay(in:host.bounds,to:rep)
                     try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:folder+"/hover.png"))
+                }
+            }
+            if model.data["stats"] != nil {
+                let host=NSHostingView(rootView:HeroHistory(model:model).frame(width:644,height:650))
+                host.frame=NSRect(origin:.zero,size:host.fittingSize)
+                host.layoutSubtreeIfNeeded()
+                if let rep=host.bitmapImageRepForCachingDisplay(in:host.bounds) {
+                    host.cacheDisplay(in:host.bounds,to:rep)
+                    try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:folder+"/stats.png"))
                 }
             }
             let icon=Emblem.hearth.image(size:108,template:true)
@@ -702,6 +720,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(withTitle:"Deck Lantern  •  \(model.data.str("message").isEmpty ? model.game.str("status") : model.data.str("message"))",action:nil,keyEquivalent:"")
         add(hidden ? "Show overlay" : "Hide overlay",10)
+        add("Hero stats…",22)
         add("Always on top",19,keepOnTop)
         add("Click through to game",15,panel.ignoresMouseEvents)
         if Bundle.main.url(forResource:"portraits",withExtension:"txt") != nil {
@@ -735,6 +754,10 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case 12: model.compact.toggle()
         case 13: model.opponent.toggle();model.compact=false
         case 14: model.page=(model.page+1)%max(1,(model.game.rows("deck").count+14)/15)
+        case 22:
+            NSApp.activate(ignoringOtherApps:true)
+            historyWindow.makeKeyAndOrderFront(nil)
+            return
         case 21:
             guard packProgress == nil else {return}
             packProgress="Preparing portraits…"

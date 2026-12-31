@@ -13,3 +13,7 @@ __pycache__/
 
 # Only reviewed app previews belong in the public gallery.
 !docs/screenshots/*.png
+
+# Private match archives and SQLite journals
+*.sqlite*
+*.db*

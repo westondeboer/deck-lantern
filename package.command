@@ -27,14 +27,14 @@ shutil.copyfile(exe,dest/'bin/python3.14')
 src=source/'lib/python3.14'
 lib=dest/'lib/python3.14'
 (lib/'lib-dynload').mkdir(parents=True)
-for name in ['LICENSE.txt','os.py', 'encodings','collections','json','pathlib','re','importlib']:
+for name in ['LICENSE.txt','sqlite3','os.py', 'encodings','collections','json','pathlib','re','importlib']:
     if (src/name).is_dir():
         shutil.copytree(src/name,lib/name,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     else: shutil.copyfile(src/name,lib/name)
 for f in src.glob('*.py'):
     if not f.stem.startswith('_sysconfigdata') and f.stem not in ('site','antigravity','this','webbrowser','turtle','pydoc','subprocess'):
         shutil.copyfile(f,lib/f.name)
-for module in '_struct binascii _json grp fcntl math _bisect _random unicodedata'.split():
+for module in '_struct binascii _json grp fcntl math _bisect _random _sqlite3 unicodedata'.split():
     f,=(src/'lib-dynload').glob(module+'.*.so')
     shutil.copyfile(f,lib/'lib-dynload'/f.name)
 PY
@@ -54,7 +54,7 @@ from pathlib import Path
 import zipfile,sys
 with zipfile.ZipFile(sys.argv[1]) as bundle:
     for name in bundle.namelist():
-        if any(bad in name for bad in ('matches.json','__pycache__','/art/','.log','.git','..','site-packages')):
+        if any(bad in name for bad in ('matches.json','.sqlite','.db','__pycache__','/art/','.log','.git','..','site-packages')):
             raise SystemExit('Unexpected archive entry: '+name)
         if str(Path.home()).encode() in bundle.read(name):
             raise SystemExit('Local path in '+name)
