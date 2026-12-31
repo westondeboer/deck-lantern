@@ -3,13 +3,14 @@ import SwiftUI
 struct HeroHistory: View {
     @ObservedObject var model: Model
     @State private var period = "0"
+    @State var showTribes = false
     @State private var sort = "Games"
 
     private var summary:Object {
         (model.data["stats"] as? [String:Object])?[period] ?? [:]
     }
     private var heroes:[Object] {
-        let values = summary["heroes"] as? [String:Object] ?? [:]
+        let values = summary[showTribes ? "tribes" : "heroes"] as? [String:Object] ?? [:]
         func score(_ h:Object) -> Double {
             let n = Double(max(1,h.num("games")))
             switch sort {
@@ -56,14 +57,17 @@ struct HeroHistory: View {
                 metric("Firsts",String(rows.reduce(0){$0+$1.num("first")}))
             }.padding(14).background(mint.opacity(0.09)).cornerRadius(12)
             HStack {
-                Text("Heroes").font(.headline)
+                Picker("Group",selection:$showTribes) {
+                    Text("Heroes").tag(false)
+                    Text("Tribes").tag(true)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:188)
                 Spacer()
                 Picker("Sort by",selection:$sort) {
                     ForEach(["Games","Average","Top 4"],id:\.self){Text($0)}
                 }.frame(width:156)
             }
             HStack {
-                Text("Hero").frame(maxWidth:.infinity,alignment:.leading)
+                Text(showTribes ? "Tribe" : "Hero").frame(maxWidth:.infinity,alignment:.leading)
                 Text("Games").frame(width:52)
                 Text("Average").frame(width:68)
                 Text("Top 4").frame(width:126)
@@ -71,12 +75,15 @@ struct HeroHistory: View {
             }.font(.caption.bold()).foregroundColor(muted)
             ScrollView {
                 LazyVStack(spacing:8) {
-                    if rows.isEmpty {Text("No completed hero placements for this period.").padding()}
+                    if rows.isEmpty {Text(showTribes ? "No recorded boards for this period." : "No completed hero placements for this period.").padding()}
                     ForEach(rows.indices,id:\.self) { index in
                         let hero=rows[index]
                         let n=hero.num("games")
                         HStack {
-                            if let path = Bundle.main.url(forResource:hero.str("art"),withExtension:"jpg",subdirectory:"art") ?? PortraitPack.cached(hero.str("art")),
+                            if showTribes {
+                                Image(systemName:hero["eligible"] == nil ? "circle.dotted" : "checkmark.circle.fill")
+                                    .foregroundColor(hero["eligible"] == nil ? muted : mint).frame(width:30,height:30)
+                            } else if let path = Bundle.main.url(forResource:hero.str("art"),withExtension:"jpg",subdirectory:"art") ?? PortraitPack.cached(hero.str("art")),
                                let image = NSImage(contentsOf:path) {
                                 Image(nsImage:image).resizable().scaledToFill().frame(width:30,height:30).clipShape(Circle())
                             } else {
@@ -91,6 +98,10 @@ struct HeroHistory: View {
                         Divider()
                     }
                 }
+            }
+            if showTribes {
+                Text("A check marks tribes used for hero picks (3+ lifetime games). Mixed boards stay separate.")
+                    .font(.caption).foregroundColor(muted).fixedSize(horizontal:false,vertical:true)
             }
             Text("\(summary.num("matches")) saved matches   ·   \(summary.num("bg")) Battlegrounds   ·   \(summary.num("matches")-summary.num("bg")) Ranked")
                 .foregroundColor(muted).font(.caption)

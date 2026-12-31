@@ -228,10 +228,44 @@ def lines(game,folder,data,history):
                 history[game.key]=item
     return game
 
+def restore_boards(missing):
+    # Reconstruct only saved matches from local logs. Never replace original snapshots.
+    import sqlite3
+    db=sqlite3.connect(DATA/'matches.sqlite3',timeout=10)
+    try:
+        for path in sorted(LOGS.glob('Hearthstone_*/Power.log'),reverse=True):
+            wanted={key for key in missing if key.startswith(path.parent.name+'-')}
+            if not wanted: continue
+            game=None
+            try:
+                with path.open('rb') as stream:
+                    while wanted:
+                        block=stream.readlines(1024*1024)
+                        if not block: break
+                        batch={}
+                        game=lines(game,path.parent,block,batch)
+                        with db:
+                            for key in wanted.intersection(batch):
+                                board=batch[key].get('lastWarband')
+                                if board:
+                                    Archive.record_board(db,key,board)
+                                wanted.remove(key)
+            except (OSError,ValueError,IndexError,KeyError,sqlite3.Error):
+                continue
+    finally:
+        db.close()
+
+
 def monitor():
     os.umask(0o077)
     DATA.mkdir(mode=0o700,parents=True,exist_ok=True)
     store=Archive(DATA)
+    missing=store.missing()
+    if missing:
+        if '--once' in sys.argv: restore_boards(missing)
+        else:
+            import threading
+            threading.Thread(target=restore_boards,args=(missing,),daemon=True).start()
     history={}
     cached=None
     file=None
@@ -267,12 +301,13 @@ def monitor():
             history.clear()
             cached=None
         today=datetime.now().date()
-        if cached!=(file,today):
+        version=store.db.execute('PRAGMA data_version').fetchone()[0]
+        if cached!=(file,today,version):
             stats=store.stats(today)
             recent=store.recent(False,10)
             tavern=store.recent(True,5)
             session=store.session(file.parent.name) if file else {}
-            cached=(file,today)
+            cached=(file,today,version)
         payload=json.dumps(dict(message=message,match=game.snapshot(stats['0']['heroes']) if game and not message else {},
             wins=session.get('Won',0),losses=session.get('Lost',0),
             bgHistory=tavern,history=recent,stats=stats),separators=(',',':'))

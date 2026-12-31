@@ -68,3 +68,36 @@ class MatchArchive(unittest.TestCase):
 
     def test_midnight(self):
         self.assertEqual(played_day('Hearthstone_2026_12_31_23_00_00-00:03:20.1',{}),'2027-01-01')
+
+    def test_last_warband(self):
+        from archive import composition
+        self.assertIsNone(composition([]))
+        self.assertEqual(composition([['MECHANICAL']]*4 + [[],['BEAST'],['ALL']]),'Mech')
+        self.assertEqual(composition([['BEAST']]*3 + [['DEMON']]*3 + [['ALL']]),'Mixed')
+        self.assertEqual(composition([['BEAST','DEMON']]*4 + [['BEAST']]*3),'Mixed')
+        self.assertEqual(composition([['DEMON']]*2),'Mixed')
+
+    def test_backfill_and_strength(self):
+        db=self.store()
+        games=dict(self.game(i,1 if i<3 else 8) for i in range(7))
+        db.save(games)
+        self.assertEqual(len(db.missing()),7)
+        with db.db:
+            for i,key in enumerate(games):
+                tribe='BEAST' if i<3 else 'DEMON' if i<6 else 'MECHANICAL'
+                db.record_board(db.db,key,[[tribe]]*7)
+                db.record_board(db.db,key,[['MURLOC']]*7)
+        self.assertFalse(db.missing())
+        stats=db.stats(self.today)['0']['tribes']
+        self.assertEqual(set(stats),{'Beast','Demon','Mech'})
+        self.assertGreater(stats['Beast']['adjustment'],0)
+        self.assertLess(stats['Demon']['adjustment'],0)
+        self.assertNotIn('adjustment',stats['Mech'])
+        self.assertEqual(db.recent(True,1)[0],next(iter(games.values())))
+
+    def test_tribe_periods(self):
+        db=self.store()
+        db.save(dict(self.game(i,lastWarband=[['ELEMENTAL']]*5) for i in (0,31,91)))
+        stats=db.stats(self.today)
+        self.assertEqual([stats[k]['tribes']['Elemental']['games'] for k in ('30','90','0')],[1,2,3])
+        self.assertTrue(stats['30']['tribes']['Elemental']['eligible'])

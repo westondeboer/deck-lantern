@@ -15,6 +15,7 @@ class Tavern:
         self.heroIDs={}
         self.board=Board()
         self.fights=[]
+        self.lastWarband=[]
         self.actions=[]
         self.attacks=[]
         self.tier=1
@@ -27,6 +28,10 @@ class Tavern:
         self.phase='Choose hero'
         self.start=''
     def capture(self,g):
+        if g.me:
+            own=lineup(self.board,g.me,self.card,True)
+            if own:
+                self.lastWarband=[u['tribes'] for u in own]
         initial=self.board.snapshot(g.me)
         portraits=lineup(self.board,g.me,self.card,False)
         rows=[[m['pos'],m['name'],m['atk'],m['hp']] for m in portraits]
@@ -139,6 +144,6 @@ class Tavern:
             advice=shop.recommend(self.board,g.me,self.card,mine,gold,current,self.tier,previous)
         order=suggested_order(mine,scout.get('portraits',[]))
         choices=heroes.draft(self.board,g.me,history) if self.choosing and not g.turn and not g.finished else []
-        return dict(choices=choices,baseHero=self.baseHero,shop=advice,mine=mine,order=order,scout=scout,win=odds[0] if odds else None,fights=self.fights,key=g.key,mode='Battlegrounds',title=self.hero or 'Battlegrounds',status='Combat' if playing else 'Complete' if g.finished or g.result else self.phase,
+        return dict(lastWarband=self.lastWarband,choices=choices,baseHero=self.baseHero,shop=advice,mine=mine,order=order,scout=scout,win=odds[0] if odds else None,fights=self.fights,key=g.key,mode='Battlegrounds',title=self.hero or 'Battlegrounds',status='Combat' if playing else 'Complete' if g.finished or g.result else self.phase,
                     turn=current,tier=self.tier,place=self.place,counts=dict(counts),actions=self.actions,attacks=self.attacks,
                     result=g.result,clock=g.stamp[:5],gold=gold,note=note)

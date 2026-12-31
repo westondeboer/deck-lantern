@@ -407,10 +407,23 @@ struct Overlay: View {
         let fit=h["fit"] as? [String:Int] ?? [:]
         return model.tribes.filter{fit[$0] != nil}.sorted()
     }
-    func score(_ h:Object)->Int {
+    var tribeRecords:[String:Object] {
+        let stats=model.data["stats"] as? [String:Object]
+        return stats?["0"]?["tribes"] as? [String:Object] ?? [:]
+    }
+    func tribeEffect(_ h:Object)->(String,Double)? {
+        let fit=h["fit"] as? [String:Int] ?? [:]
+        let effects:[(String,Double)]=affinity(h).compactMap { name in
+            guard let adjustment=tribeRecords[name]?["adjustment"] as? NSNumber else {return nil}
+            return (name,adjustment.doubleValue * min(1,Double(fit[name] ?? 0)/10))
+        }
+        // One best available route per hero, without stacking bonuses across tribes.
+        return effects.max { $0.1 < $1.1 }
+    }
+    func score(_ h:Object)->Double {
         let fit=h["fit"] as? [String:Int] ?? [:]
         let bonus=affinity(h).reduce(0){$0+(fit[$1] ?? 0)}
-        return h.num("personal")+min(36,bonus)
+        return Double(h.num("personal")+min(36,bonus)) + (tribeEffect(h)?.1 ?? 0)
     }
     func heroStats(_ h:Object)->String {
         let n=h.num("games")
@@ -444,7 +457,9 @@ struct Overlay: View {
             }.frame(height:53).help(h.str("power")+"\n"+h.str("text"))
         }
         Divider()
-        if !matched.isEmpty {
+        if let (name,delta)=tribeEffect(pick), delta != 0, let row=tribeRecords[name] {
+            note("\(name) · Your top 4: \(row.num("top"))/\(row.num("games")) · "+(delta>0 ? "Boosted pick" : "Lower fit"))
+        } else if !matched.isEmpty {
             note("Fits "+matched.joined(separator:", ")+". "+pick.str("power"))
         } else if tie {
             note("Similar scores. Armor breaks ties.")
@@ -530,7 +545,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var historyWindow:NSWindow = {
         let w=NSWindow(contentRect:NSRect(x:0,y:0,width:644,height:650),
                        styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
-        w.title="Deck Lantern • Hero stats"
+        w.title="Deck Lantern • Hero & tribe stats"
         w.isReleasedWhenClosed=false
         w.contentView=NSHostingView(rootView:HeroHistory(model:model))
         w.center()
@@ -583,7 +598,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
             if model.data["stats"] != nil {
-                let host=NSHostingView(rootView:HeroHistory(model:model).frame(width:644,height:650))
+                let host=NSHostingView(rootView:HeroHistory(model:model,showTribes:true).frame(width:644,height:650))
                 host.frame=NSRect(origin:.zero,size:host.fittingSize)
                 host.layoutSubtreeIfNeeded()
                 if let rep=host.bitmapImageRepForCachingDisplay(in:host.bounds) {
@@ -720,7 +735,7 @@ class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(withTitle:"Deck Lantern  •  \(model.data.str("message").isEmpty ? model.game.str("status") : model.data.str("message"))",action:nil,keyEquivalent:"")
         add(hidden ? "Show overlay" : "Hide overlay",10)
-        add("Hero stats…",22)
+        add("Hero & tribe stats…",22)
         add("Always on top",19,keepOnTop)
         add("Click through to game",15,panel.ignoresMouseEvents)
         if Bundle.main.url(forResource:"portraits",withExtension:"txt") != nil {

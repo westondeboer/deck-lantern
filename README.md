@@ -7,7 +7,7 @@
   Compare boards, plan your next buy, and see where to put each minion.
 </p>
 <p align="center">
-  <a href="https://github.com/westondeboer/deck-lantern/releases/tag/v0.24.0"><strong>Download for Mac (preview)</strong></a> ·
+  <a href="https://github.com/westondeboer/deck-lantern/releases/tag/v0.25.0"><strong>Download for Mac (preview)</strong></a> ·
   <a href="#install-on-macos">Install</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#controls">Controls</a> ·
@@ -51,7 +51,7 @@ During combat, the panel shrinks to the round and estimated win chance. The full
 
 ### Download the Apple silicon preview
 
-[Download Deck Lantern 0.24 ZIP](https://github.com/westondeboer/deck-lantern/releases/download/v0.24.0/Deck-Lantern-macOS-arm64.zip) · [Release notes and SHA-256](https://github.com/westondeboer/deck-lantern/releases/tag/v0.24.0)
+[Download Deck Lantern 0.25 ZIP](https://github.com/westondeboer/deck-lantern/releases/download/v0.25.0/Deck-Lantern-macOS-arm64.zip) · [Release notes and SHA-256](https://github.com/westondeboer/deck-lantern/releases/tag/v0.25.0)
 
 Targets Apple silicon Macs running macOS 14 or newer. The app includes its own Python runtime. No Xcode or separate Python installation is needed.
 
@@ -119,9 +119,13 @@ Open the spiral or crossed swords in the macOS menu bar to switch views or resto
 | Collapse or expand | Use **−** or **+** in the header. Combat collapses automatically. |
 | Inspect a card | Hover to see the enlarged card and up to six effects. Move away to dismiss it. |
 
-## Hero stats and match history
+## Hero and tribe stats
 
-Choose **Hero stats…** from the menu bar. Switch between the last **30 days**, **90 days** and **Lifetime**. Periods include today in local time. Sort heroes by games, average placement or top-four rate. Each row shows the top-four count and rate, plus first-place finishes. These are actual finishes without weighting.
+Choose **Hero & tribe stats…** from the menu bar. Switch between the last **30 days**, **90 days** and **Lifetime**. Periods include today in local time. Sort heroes or tribes by games, average placement or top-four rate. Each row shows the top-four count and rate, plus first-place finishes. These are actual finishes without weighting.
+
+**Tribes** uses your last observed combat-start board. A tribe needs at least three minions and more than half the board. Dual-type minions count for each listed tribe. All-type and untyped minions count only toward board size. Boards without a single majority are Mixed. Matches with no observed board stay out of tribe stats. Deck Lantern scans remaining local logs in the background to fill gaps in older records without changing their original snapshots.
+
+A check marks tribes with at least three lifetime results. When the reader recognizes the lobby, the draft compares your average placement for each eligible matching tribe with your overall Battlegrounds average. It uses the same recency weights as hero history and dampens small samples. The strongest matching adjustment can raise or lower a hero score by up to eight points. Mixed boards never contribute a tribe adjustment. If recognition is off or the lobby is unreadable, the picker uses hero history and armor alone.
 
 Deck Lantern saves completed Ranked and solo Battlegrounds records in SQLite without a match-count cap. The Coach view still shows the ten most recent Ranked reviews. On startup, existing `matches.json` records are imported by match ID without replacing stored snapshots. The old file remains intact. Previously discarded games cannot be recovered from that file.
 

@@ -2,7 +2,7 @@
 
 ## Download status
 
-The 0.24 Apple silicon preview has an ad hoc signature. It has not been signed with an Apple Developer ID or notarized. The main executable uses the hardened runtime. The bundled Python helper uses a standard ad hoc signature so that it can load its local extensions. The app runs with the current user's file access and is not sandboxed. No administrator privileges are required to run it.
+The 0.25 Apple silicon preview has an ad hoc signature. It has not been signed with an Apple Developer ID or notarized. The main executable uses the hardened runtime. The bundled Python helper uses a standard ad hoc signature so that it can load its local extensions. The app runs with the current user's file access and is not sandboxed. No administrator privileges are required to run it.
 
 Download from this repository's Releases page. Check the ZIP from the directory containing both release assets.
 
