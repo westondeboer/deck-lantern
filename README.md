@@ -3,11 +3,12 @@
 </p>
 <h1 align="center">Deck Lantern</h1>
 <p align="center">
-  A floating Hearthstone companion for macOS, built for solo Battlegrounds.<br>
-  Compare boards, plan your next buy, and see where to put each minion.
+  A Hearthstone deck tracker for Mac with a floating Battlegrounds overlay.<br>
+  Track remaining cards and draw odds in Ranked. Compare boards and plan your next Tavern buy.
 </p>
 <p align="center">
   <a href="https://github.com/westondeboer/deck-lantern/releases/tag/v0.25.0"><strong>Download for Mac (preview)</strong></a> ·
+  <a href="https://www.westondeboer.com/portfolio/deck-lantern/">Project page</a> ·
   <a href="#install-on-macos">Install</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#controls">Controls</a> ·
@@ -160,7 +161,7 @@ The top row shows the opponent’s last known board in this lobby, left to right
 
 During combat only the round and approximate win chance remain. The estimate uses 200 seeded simulations with basic attacks, Taunt, shields, Windfury, poison and simplified Reborn. It omits summons, hero powers and many combat triggers. Even 100% can be wrong. A dash means the boards were unavailable.
 
-### Constructed
+### Hearthstone deck tracking in Ranked
 
 Ranked estimates cards remaining and next-draw odds. Quests counts selected observed actions. Check the game for actual credit. Coach gives opening-hand guidance, turn suggestions and post-game reviews. Local rules cover some Pirate Rogue, Quest Mage and Shaman combinations. Missing events, discounts and generated cards can affect accuracy.
 
