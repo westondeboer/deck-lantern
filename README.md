@@ -3,8 +3,9 @@
 </p>
 <h1 align="center">Deck Lantern</h1>
 <p align="center">
-  A Hearthstone deck tracker for Mac with a floating Battlegrounds overlay.<br>
-  Track remaining cards and draw odds in Ranked. Compare boards and plan your next Tavern buy.
+  A free Hearthstone deck tracker for Mac with a floating Battlegrounds overlay.<br>
+  Track remaining cards and draw odds in Ranked. Compare boards and plan your next Tavern buy.<br>
+  <strong>Runs locally · No subscription · No tracker account</strong>
 </p>
 <p align="center">
   <a href="https://github.com/westondeboer/deck-lantern/releases/tag/v0.25.0"><strong>Download for Mac (preview)</strong></a> ·
@@ -23,7 +24,13 @@
 
 **Read the board from left to right.** In this example, the coach suggests leading with the Cub currently in slot **#2**. Mint rings mark minions to move. Hover over a portrait to see its abilities and buffs, even with click-through enabled.
 
-Deck Lantern reads local game logs. It updates as you play, and you make every move in Hearthstone. No HSTracker or separate account is required.
+## What’s free?
+
+Every feature, including combat odds each round, shop advice, hero picks, Ranked draw odds and your full tracked match history. There’s no trial period, paid tier or per-game fee.
+
+Deck Lantern reads Hearthstone’s local logs and calculates advice on your Mac. For example, your past finishes with a hero or tribe can influence the next hero suggestion without uploading a single game. You make every move in Hearthstone. You don’t need HSTracker or a cloud service.
+
+**Optional extras** are free too. Lobby recognition reads tribe names on your Mac without saving or uploading frames. Portrait downloads fetch a fixed catalog from HearthstoneJSON independent of your matches. The host sees your IP address and image requests. [See what the app stores and how to clear it](SECURITY.md#data-boundaries).
 
 ## Screenshots
 
